@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createDb, dbIsReady, getSchemaVersion } from "./db/index.js";
 import { registerAuth } from "./routes/auth.js";
+import { registerConnections } from "./routes/connections.js";
 import { registerListRoutes } from "./routes/lists.js";
 import type { OidcProvider } from "./oidc.js";
 import {
@@ -95,6 +96,7 @@ async function buildFastify(config: AppConfig) {
     registrationMode: config.registrationMode ?? "bootstrap",
     oidc: config.oidc ?? null,
   });
+  await registerConnections(app, db);
   await registerListRoutes(app, db, {
     directoryShowEmails: config.directoryShowEmails ?? true,
   });
@@ -108,6 +110,12 @@ async function buildFastify(config: AppConfig) {
     app.setNotFoundHandler((request, reply) => {
       if (request.url.startsWith("/api/")) {
         return sendError(reply, 404, "NOT_FOUND", "Not found");
+      }
+      if (request.url.split("?")[0] === "/connect") {
+        // Nobody may put the "Allow" button inside a page of their own.
+        reply.header("Content-Security-Policy", "frame-ancestors 'none'");
+        reply.header("X-Frame-Options", "DENY");
+        reply.header("Referrer-Policy", "no-referrer");
       }
       return reply.sendFile("index.html");
     });

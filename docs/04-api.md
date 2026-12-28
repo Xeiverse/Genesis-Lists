@@ -13,6 +13,7 @@ All endpoints are under `/api`.
 - **OIDC callback** sets the same cookie after a successful IdP login.
 - **Logout** clears the cookie and deletes the server-side session (local only).
 - **Personal access tokens (Bearer):** create via `POST /api/auth/tokens` while signed in (Settings UI or curl). The plaintext token (`gls_…`) is returned **once**. Send `Authorization: Bearer <token>` on list/item routes only (not account, directory, or token management). The server stores only a SHA-256 hash. Token management endpoints require a session cookie (a PAT cannot mint or revoke PATs). Changing your password revokes all of your PATs.
+- **Keys of connected apps (Bearer):** `glc_…`, see [Connected apps](#connected-apps). They read and create lists and work with items. Any other route answers `403 FORBIDDEN`, and an unknown or ended key `401`.
 - Protected routes require a valid session **or** (for list/item APIs) a valid Bearer token; otherwise `401` with error code `UNAUTHORIZED`.
 
 ## Error shape
@@ -34,7 +35,7 @@ Common codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CON
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/auth/config` | No | `{ registrationOpen, passwordLoginEnabled, oidc: { enabled, buttonText, autoLaunch, mobileLogin } }` for the SPA and Android app. Default `buttonText` is `Login with OAuth`. `mobileLogin: true` means Android Custom Tabs ticket handoff is supported |
+| GET | `/api/auth/config` | No | `{ app: "genesis-lists", connections: true, registrationOpen, passwordLoginEnabled, oidc: { enabled, buttonText, autoLaunch, mobileLogin } }` for the SPA, the Android app and programs. `connections` says that `/connect` exists. Default `buttonText` is `Login with OAuth`. `mobileLogin: true` means Android Custom Tabs ticket handoff is supported |
 | GET | `/api/auth/registration` | No | `{ "open": true \| false }` — whether new password accounts can be created (also false when password login is disabled) |
 | POST | `/api/auth/register` | No | Create account + session `{ "email", "password", "name"? }`. `403 FORBIDDEN` when registration is closed or password login is disabled; `409 CONFLICT` when the email is already registered |
 | POST | `/api/auth/login` | No | Create session `{ "email", "password" }`. `403 FORBIDDEN` when password login is disabled |
@@ -45,10 +46,29 @@ Common codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CON
 | POST | `/api/auth/logout` | Yes | Destroy session |
 | GET | `/api/auth/me` | Yes | Current user `{ id, email, name, authProviders }` |
 | PATCH | `/api/auth/me` | Yes | Update display name `{ "name": "..." }`; returns the updated user. The email cannot be changed |
-| POST | `/api/auth/change-password` | Yes (session) | Change password `{ "currentPassword", "newPassword" }`. Deletes other sessions and **revokes all API tokens**; current session stays. `403` if the user has no password |
+| POST | `/api/auth/change-password` | Yes (session) | Change password `{ "currentPassword", "newPassword" }`. Deletes other sessions and **revokes all API tokens and ends connected apps**; current session stays. `403` if the user has no password |
 | GET | `/api/auth/tokens` | Yes (session) | List personal access tokens for the current user (metadata only; no secrets) |
 | POST | `/api/auth/tokens` | Yes (session) | Create a PAT `{ "name": "..." }`. Response includes plaintext `token` **once** (`gls_…`) |
 | DELETE | `/api/auth/tokens/{id}` | Yes (session) | Revoke a PAT. `404` if missing or not owned |
+
+### Connected apps
+
+How a program is let in ([ADR 0008](adr/0008-connections.md)):
+
+1. It opens `/connect?name=Genesis&redirect_uri=http://192.168.1.10:8002/back&state=…&code_challenge=…&code_challenge_method=S256` in the person's browser. `state` has at most 512 characters.
+2. The browser goes to `redirect_uri` with `state`, and with `code` or `error=access_denied`.
+3. The program exchanges the code for the connection's key.
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/api/auth/connections` | Yes (session, same origin) | What **Allow** does. `{ "name", "redirectUri", "codeChallenge" }` → `201 { "code" }` |
+| GET | `/api/auth/connections` | Yes (session) | `{ connections: { id, name, createdAt, lastUsedAt, keys: { id, name }[] }[] }` |
+| DELETE | `/api/auth/connections/{id}` | Yes (session) | End one with all its keys. `404` if missing or not owned |
+| POST | `/api/connections/token` | No | `{ "code", "codeVerifier", "redirectUri" }` → `201 { "key" }`, once. `400` if the code is wrong, used or older than 5 minutes. A wrong try uses it up |
+| GET | `/api/connection` | Connection's own key | `{ id, name, userId, userName, keys: { id, name }[] }`. `keys` are those that it made |
+| POST | `/api/connection/keys` | Connection's own key | `{ "name" }` → `201 { id, name, key }`. The key is returned **once** |
+| DELETE | `/api/connection/keys/{id}` | Connection's own key | Delete one that it made |
+| DELETE | `/api/connection` | Connection's own key | End itself, with all its keys |
 
 ### Users
 

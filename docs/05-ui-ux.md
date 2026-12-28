@@ -91,9 +91,17 @@ In the UI, a shared mark (MUI `ReceiptLong` on the same green tile) appears only
 - Show the signed-in display name, email, and auth providers (`local` / `oidc`).
 - Display name field with a Save action calling `PATCH /api/auth/me`; success and error feedback inline. Copy notes that this is the name other people see.
 - **API tokens:** create/list/revoke personal access tokens (`POST/GET/DELETE /api/auth/tokens`). Show the plaintext token **once** after create (copy control). List metadata (name, created, last used) with revoke. Session cookie only — not usable via Bearer.
+- **Connected apps:** programs that were let in, each with the date, the names of its keys and **End** (asks once). Hidden while there are none.
 - Change password form (current, new, confirm) only when `authProviders` includes `local`; success feedback (other sessions are signed out); inline errors for mismatch / API failures.
 - OIDC-only accounts see a short note that password change is unavailable.
 - Route: `/settings` (auth required).
+
+### 6. Let an app in
+
+- Route: `/connect`, opened by a program ([API](04-api.md#connected-apps)). A guest signs in first and then comes back here, also through an identity provider. That is remembered in the tab for 10 minutes.
+- Card as on Login: “Let Genesis use your lists?”, what it can do, what it cannot do, the signed-in email, and the address of the computer that it goes to.
+- **Allow** (primary) and **Don’t allow** (text button).
+- An incomplete link, or one that leads outside the home, shows an error and no buttons.
 
 ## MD3 patterns
 
@@ -112,6 +120,7 @@ In the UI, a shared mark (MUI `ReceiptLong` on the same green tile) appears only
 | `/` | Lists home | Auth |
 | `/lists/:id` | List detail | Auth |
 | `/settings` | Settings | Auth |
+| `/connect` | Let an app in | Auth, and comes back after signing in |
 
 Unauthenticated access to protected routes redirects to `/login`.
 

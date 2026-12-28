@@ -80,7 +80,7 @@ describe("Genesis Lists API contract", async () => {
     assert.deepEqual(res.json(), {
       status: "ok",
       version: "1.0.0",
-      schemaVersion: 6,
+      schemaVersion: 7,
     });
   });
 
@@ -88,6 +88,8 @@ describe("Genesis Lists API contract", async () => {
     const res = await app.inject({ method: "GET", url: "/api/auth/config" });
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.json(), {
+      app: "genesis-lists",
+      connections: true,
       registrationOpen: true,
       passwordLoginEnabled: true,
       oidc: {
@@ -871,6 +873,8 @@ describe("OIDC auth", async () => {
         const config = await app.inject({ method: "GET", url: "/api/auth/config" });
         assert.equal(config.statusCode, 200);
         assert.deepEqual(config.json(), {
+          app: "genesis-lists",
+          connections: true,
           registrationOpen: false,
           passwordLoginEnabled: false,
           oidc: {

@@ -75,7 +75,7 @@ export type ApiTokenRow = {
 
 export type Db = DatabaseSync;
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export function createDb(databasePath: string): Db {
   const dir = path.dirname(databasePath);
@@ -161,6 +161,12 @@ function migrate(db: Db) {
     applyMigration6(db);
     db.prepare(
       `INSERT INTO schema_migrations (version, applied_at) VALUES (6, ?)`,
+    ).run(new Date().toISOString());
+  }
+  if (getSchemaVersion(db) < 7) {
+    applyMigration7(db);
+    db.prepare(
+      `INSERT INTO schema_migrations (version, applied_at) VALUES (7, ?)`,
     ).run(new Date().toISOString());
   }
 }
@@ -425,6 +431,41 @@ function applyMigration6(db: Db) {
 
     CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
     CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash);
+  `);
+}
+
+/** Connections (ADR 0008): programs that a person let in, and the keys they hold. */
+function applyMigration7(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS connections (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS connection_keys (
+      id TEXT PRIMARY KEY NOT NULL,
+      connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      is_main INTEGER NOT NULL DEFAULT 0,
+      key_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS connection_codes (
+      code_hash TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      redirect_uri TEXT NOT NULL,
+      code_challenge TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_connections_user ON connections(user_id);
+    CREATE INDEX IF NOT EXISTS idx_connection_keys_connection
+      ON connection_keys(connection_id);
   `);
 }
 

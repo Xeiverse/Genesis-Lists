@@ -95,6 +95,31 @@ Unique constraint on `(issuer, subject)`.
 
 Plaintext tokens use the prefix `gls_` and are returned **once** from `POST /api/auth/tokens`. Index `user_id` for listing; unique index on `token_hash` for lookup.
 
+### `connections`
+
+A program that a person let in ([ADR 0008](adr/0008-connections.md)).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | text | PK | UUID |
+| `user_id` | text | FK → users.id, NOT NULL, ON DELETE CASCADE | Who allowed it |
+| `name` | text | NOT NULL | As the program calls itself; display-name rules |
+| `created_at` | text | NOT NULL | UTC |
+
+### `connection_keys`
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | text | PK | UUID |
+| `connection_id` | text | FK → connections.id, NOT NULL, ON DELETE CASCADE | |
+| `name` | text | NOT NULL | Such as `Genesis: Kitchen`; display-name rules |
+| `is_main` | integer | NOT NULL, default 0 | 1 for the connection's own key, which can make others |
+| `key_hash` | text | UNIQUE, NOT NULL | SHA-256 hex; the key (`glc_…`) is returned once |
+| `created_at` | text | NOT NULL | UTC |
+| `last_used_at` | text | NULL | UTC |
+
+`connection_codes` holds codes that were not used yet (hash, user, name, `redirect_uri`, PKCE challenge, expiry). It is not part of the public API model.
+
 ### `lists`
 
 | Column | Type | Constraints | Notes |
@@ -153,7 +178,7 @@ Sessions live in a `sessions` table (id, user_id, expires_at, created_at) with t
 
 Short-lived OIDC login state (PKCE verifier, nonce, expiry) is stored server-side in `oidc_login_states` and is not part of the public API model.
 
-Applied schema versions are stored in `schema_migrations(version, applied_at)`. See [ADR 0003](adr/0003-sqlite-default.md). That table is not part of the public API. Schema version **2** adds `list_members`. Schema version **3** adds nullable `password_hash`, `email`, `user_identities`, and `oidc_login_states`. Schema version **4** replaces `username` with a unique `email` and adds `name` ([ADR 0006](adr/0006-email-login-identifier.md)). Schema version **5** adds `oidc_login_states.client` and `oidc_mobile_tickets` for Android OIDC ticket exchange ([ADR 0007](adr/0007-android-companion.md)). Schema version **6** adds `api_tokens` for Bearer personal access tokens.
+Applied schema versions are stored in `schema_migrations(version, applied_at)`. See [ADR 0003](adr/0003-sqlite-default.md). That table is not part of the public API. Schema version **2** adds `list_members`. Schema version **3** adds nullable `password_hash`, `email`, `user_identities`, and `oidc_login_states`. Schema version **4** replaces `username` with a unique `email` and adds `name` ([ADR 0006](adr/0006-email-login-identifier.md)). Schema version **5** adds `oidc_login_states.client` and `oidc_mobile_tickets` for Android OIDC ticket exchange ([ADR 0007](adr/0007-android-companion.md)). Schema version **6** adds `api_tokens` for Bearer personal access tokens. Schema version **7** adds `connections`, `connection_keys` and `connection_codes` ([ADR 0008](adr/0008-connections.md)).
 
 ### Schema version 4 is destructive
 

@@ -1,4 +1,6 @@
 import type {
+  AllowConnection,
+  AllowedConnectionDto,
   ApiTokenDto,
   AuthConfigDto,
   CreatedApiTokenDto,
@@ -84,6 +86,15 @@ export const api = {
     }),
   deleteToken: (id: string) =>
     request<void>(`/api/auth/tokens/${id}`, { method: "DELETE" }),
+  allowConnection: (asked: AllowConnection) =>
+    request<{ code: string }>("/api/auth/connections", {
+      method: "POST",
+      body: JSON.stringify(asked),
+    }),
+  connections: () =>
+    request<{ connections: AllowedConnectionDto[] }>("/api/auth/connections"),
+  endConnection: (id: string) =>
+    request<void>(`/api/auth/connections/${id}`, { method: "DELETE" }),
   users: () => request<{ users: UserDirectoryDto[] }>("/api/users"),
   lists: () => request<{ lists: ListDto[] }>("/api/lists"),
   createList: (name: string) =>

@@ -43,6 +43,7 @@ The application icon is Material Symbols Receipt Long on the primary green tile.
 | [Android companion](apps/android/README.md) | Build/run the native Android client |
 | [MVP acceptance](docs/acceptance/mvp-checklist.md) | MVP verification checklist |
 | [Sharing acceptance](docs/acceptance/sharing-checklist.md) | Sharing verification checklist |
+| [Connected apps acceptance](docs/acceptance/connections-checklist.md) | Connected apps verification checklist |
 | [OIDC acceptance](docs/acceptance/oidc-checklist.md) | OIDC verification checklist |
 
 ## Quick start (development)

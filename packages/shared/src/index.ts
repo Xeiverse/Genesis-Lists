@@ -82,6 +82,77 @@ export type CreatedApiTokenDto = ApiTokenDto & {
   token: string;
 };
 
+const PRIVATE_IPV4 =
+  /^(127\.\d+|10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+$/;
+
+/**
+ * Where the browser may go after somebody let a program in: `/back` on a
+ * computer in the same home. Programs are not registered beforehand, so this
+ * is what keeps a code from being sent to a stranger.
+ */
+export function isHomeReturnAddress(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === "http:" &&
+    PRIVATE_IPV4.test(url.hostname) &&
+    url.href === `http://${url.host}/back`
+  );
+}
+
+/** What a program asks for, in the query of `/connect` and then in the API. */
+export const allowConnectionSchema = z.object({
+  name: displayNameSchema,
+  redirectUri: z.string().max(200).refine(isHomeReturnAddress, {
+    message: "Must be http://<private IPv4 address>/back",
+  }),
+  codeChallenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+
+export type AllowConnection = z.infer<typeof allowConnectionSchema>;
+
+export const connectionTokenSchema = z.object({
+  code: z.string().min(1).max(128),
+  codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+  redirectUri: z.string().max(200),
+});
+
+export const createConnectionKeySchema = z.object({
+  name: displayNameSchema,
+});
+
+/** A key that a connection made, without the key itself. */
+export type ConnectionKeyDto = {
+  id: string;
+  name: string;
+};
+
+export type CreatedConnectionKeyDto = ConnectionKeyDto & {
+  key: string;
+};
+
+/** What a program learns about its own connection. */
+export type ConnectionDto = {
+  id: string;
+  name: string;
+  userId: string;
+  userName: string;
+  keys: ConnectionKeyDto[];
+};
+
+/** What the person who allowed it sees in Settings. */
+export type AllowedConnectionDto = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  keys: ConnectionKeyDto[];
+};
+
 export const PREVIEW_ITEM_LIMIT = 8;
 
 export type ListItemPreviewDto = {
@@ -142,6 +213,10 @@ export type OidcPublicConfigDto = {
 };
 
 export type AuthConfigDto = {
+  /** Lets another program recognise what it is talking to. */
+  app: "genesis-lists";
+  /** True when programs can be let in on the `/connect` page. */
+  connections: boolean;
   registrationOpen: boolean;
   passwordLoginEnabled: boolean;
   oidc: OidcPublicConfigDto;

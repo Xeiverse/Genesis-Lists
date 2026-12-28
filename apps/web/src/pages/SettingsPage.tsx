@@ -27,6 +27,7 @@ import {
 } from "@genesis-lists/shared";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
+import { ConnectionsCard } from "../ConnectionsCard";
 
 export function SettingsPage() {
   const { user, updateProfile } = useAuth();
@@ -241,6 +242,8 @@ export function SettingsPage() {
           </Stack>
         </Paper>
 
+        <ConnectionsCard onEnded={setToast} />
+
         <Paper sx={{ p: 3, mb: 2 }}>
           <Stack spacing={2}>
             <Typography variant="subtitle1" fontWeight={600}>
@@ -249,7 +252,8 @@ export function SettingsPage() {
             <Typography variant="body2" color="text.secondary">
               Personal access tokens authenticate scripts and voice assistants with{" "}
               <code>Authorization: Bearer</code> on list and item APIs. The secret is shown
-              once when you create a token. Changing your password revokes all API tokens.
+              once when you create a token. Changing your password revokes all API tokens and ends
+              connected apps.
             </Typography>
 
             {tokenError && (
@@ -354,7 +358,7 @@ export function SettingsPage() {
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   New password must be at least 8 characters. Changing your password
-                  also revokes all API tokens and signs out other sessions.
+                  also revokes all API tokens, ends connected apps and signs out other sessions.
                 </Typography>
 
                 {error && (

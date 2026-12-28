@@ -62,6 +62,8 @@ export function LoginPage() {
       .catch(() => {
         if (!cancelled) {
           setConfig({
+            app: "genesis-lists",
+            connections: true,
             registrationOpen: false,
             passwordLoginEnabled: true,
             oidc: { enabled: false, buttonText: "Login with OAuth", autoLaunch: false, mobileLogin: true },

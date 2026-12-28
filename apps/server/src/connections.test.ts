@@ -247,10 +247,13 @@ describe("connections", async () => {
   });
 
   await it("the page cannot be put inside another one", async () => {
-    const page = await ask("GET", "/connect?name=Genesis");
-    assert.equal(page.statusCode, 200);
-    assert.equal(page.headers["x-frame-options"], "DENY");
-    assert.equal(page.headers["content-security-policy"], "frame-ancestors 'none'");
+    // All of them show it.
+    for (const path of ["/connect", "/connect/", "/CONNECT", "/%63onnect", "//connect"]) {
+      const page = await ask("GET", `${path}?name=Genesis`);
+      assert.equal(page.statusCode, 200, path);
+      assert.equal(page.headers["x-frame-options"], "DENY", path);
+      assert.equal(page.headers["content-security-policy"], "frame-ancestors 'none'", path);
+    }
     assert.equal((await ask("GET", "/settings")).headers["x-frame-options"], undefined);
   });
 });

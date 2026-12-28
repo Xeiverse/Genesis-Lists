@@ -111,7 +111,7 @@ async function buildFastify(config: AppConfig) {
       if (request.url.startsWith("/api/")) {
         return sendError(reply, 404, "NOT_FOUND", "Not found");
       }
-      if (request.url.split("?")[0] === "/connect") {
+      if (isConnectPage(request.url)) {
         // Nobody may put the "Allow" button inside a page of their own.
         reply.header("Content-Security-Policy", "frame-ancestors 'none'");
         reply.header("X-Frame-Options", "DENY");
@@ -122,6 +122,17 @@ async function buildFastify(config: AppConfig) {
   }
 
   return { app, db };
+}
+
+/** As the page's own router sees it: it also takes `/Connect/` and `/%63onnect`. */
+function isConnectPage(url: string): boolean {
+  let path = url.split("?")[0] ?? "";
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // The router reads it as it is then.
+  }
+  return /^\/+connect\/*$/i.test(path);
 }
 
 export async function buildApp(config: AppConfig) {

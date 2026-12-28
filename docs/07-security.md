@@ -10,6 +10,8 @@
 - Changing a password deletes every other session for that user. The session that submitted the change stays signed in so Settings does not kick you out. Users without a password cannot use change-password.
 - **Personal access tokens:** long-lived Bearer credentials for list/item APIs (scripts, voice assistants). Created and revoked only with a session cookie (`POST/GET/DELETE /api/auth/tokens`). The server stores a SHA-256 hash only; plaintext (`gls_…`) is returned once. A PAT authenticates as the owning user with the same list authorization rules. A PAT cannot create, list, or revoke tokens.
 
+- **Connected apps:** a program is let in by a signed-in person on `/connect` ([ADR 0008](adr/0008-connections.md)). Its keys (`glc_…`, SHA-256 at rest) can only read and create lists and work with items. A list of allowed routes decides that, so a new route is closed to them until somebody adds it. Only the connection's own key can make and delete keys.
+
 ## OIDC
 
 - Authorization Code flow with PKCE; confidential client secret via `OIDC_CLIENT_SECRET`.
@@ -61,6 +63,9 @@ See [01-requirements.md](01-requirements.md). Request bodies larger than 16 KiB 
 | Password theft at rest | argon2id |
 | XSS stealing session | HTTP-only cookie; signed cookie; no `dangerouslySetInnerHTML` |
 | Stolen PAT | Hash-at-rest; revoke via Settings; PAT cannot mint further tokens; password change deletes all of the user’s PATs |
+| Being tricked into letting a program in | The page needs a click, cannot be framed (`frame-ancestors 'none'`, `X-Frame-Options`), names the account and the computer that it goes to, and only goes back to a private IPv4 address. `POST /api/auth/connections` refuses other origins by `Sec-Fetch-Site`. The program's name is its own claim |
+| Code read on the way back over `http` | Useless without the PKCE verifier; works once, for 5 minutes; stored as a hash |
+| Stolen key of a connected app | Hash-at-rest; lists only; ended alone by the program, or together with the connection in Settings or by a password change |
 | CSRF | SameSite=Lax + same-origin SPA; consider CSRF token if cookie auth expands to cross-site |
 | OIDC CSRF / replay | `state` + PKCE + signed `genesis_oidc_state` cookie bound to the initiating browser (web 302 start; Android HTML interstitial so Custom Tabs persist the cookie); one-time server-side state rows |
 | Android OIDC ticket replay | One-time `oidc_mobile_tickets` row deleted on exchange; short TTL; no session cookie on handoff HTML |

@@ -60,6 +60,18 @@ Requirement IDs (`REQ-*`) map to acceptance checklists under [`acceptance/`](acc
 | REQ-SHARE-05 | As a member, I can leave a shared list | `DELETE /api/lists/{id}/members/me` removes my membership; the list disappears from my home. Owners cannot leave (`400`) |
 | REQ-SHARE-06 | As a signed-in user, I can list other users for sharing | `GET /api/users` returns `{ id, name, email }` for all accounts (self-host directory), so that accounts sharing a display name can still be told apart. `DIRECTORY_SHOW_EMAILS=false` omits `email` while still returning every account. |
 
+### Connected apps
+
+For [Genesis](https://github.com/Xeiverse/Genesis-v5) and other programs at home. See [ADR 0008](adr/0008-connections.md).
+
+| ID | User story | Acceptance criteria |
+|----|------------|---------------------|
+| REQ-CONN-01 | As a user, I can let a program use my lists without copying a key | The program opens `/connect`. I sign in there if I have to, in any way that this server offers, and come back to the question. **Allow** sends the browser to the program with a code that works once, for 5 minutes, and only with the program's PKCE verifier. **Don't allow** sends it back with `error=access_denied` |
+| REQ-CONN-02 | As a user, I know what I allow | The page says what the program can and cannot do, which account is signed in, and which computer it goes to. It cannot be shown inside another page |
+| REQ-CONN-03 | As a user, my lists are not sent out of my home by this page | It only goes back to `http://<private IPv4 address>/back`. Anything else shows an error with no button to go on |
+| REQ-CONN-04 | As a program, I can give each of my devices a key of its own | The connection's key makes and deletes named keys. Those cannot make others. All of them can read and create lists and work with items. Everything else is `403 FORBIDDEN` |
+| REQ-CONN-05 | As a user, I can end it | Settings shows each connected app with the names of its keys. Ending it, by me or by the program itself, ends all of its keys at once. So does changing my password |
+
 ### Client & ops
 
 | ID | User story | Acceptance criteria |

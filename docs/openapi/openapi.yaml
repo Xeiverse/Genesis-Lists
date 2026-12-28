@@ -24,7 +24,7 @@ paths:
               example:
                 status: ok
                 version: "0.4.0"
-                schemaVersion: 6
+                schemaVersion: 7
         '503':
           description: Database unavailable
           content:
@@ -66,6 +66,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthConfig'
               example:
+                app: genesis-lists
+                connections: true
                 registrationOpen: true
                 passwordLoginEnabled: true
                 oidc:
@@ -463,6 +465,181 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
+  /api/auth/connections:
+    get:
+      operationId: listConnections
+      summary: List the apps that the current user let in
+      tags: [Connected apps]
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllowedConnections'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+    post:
+      operationId: allowConnection
+      summary: Let an app in
+      description: >
+        What the page `/connect` does on Allow. Refuses requests from other origins
+        (`Sec-Fetch-Site`) with 403.
+      tags: [Connected apps]
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllowConnectionRequest'
+      responses:
+        '201':
+          description: A code for the app, which works once and for 5 minutes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionCode'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /api/auth/connections/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: endConnection
+      summary: End a connected app with all its keys
+      tags: [Connected apps]
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Ended
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/connections/token:
+    post:
+      operationId: exchangeConnectionCode
+      summary: Exchange a code for the connection's own key
+      description: >
+        A code can be tried once, also if what comes with it is wrong.
+      tags: [Connected apps]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionTokenRequest'
+      responses:
+        '201':
+          description: The key, returned once
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionToken'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/connection:
+    get:
+      operationId: getConnection
+      summary: What an app learns about its own connection
+      tags: [Connected apps]
+      security:
+        - connectionKey: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+    delete:
+      operationId: endOwnConnection
+      summary: End the connection with all its keys
+      tags: [Connected apps]
+      security:
+        - connectionKey: []
+      responses:
+        '204':
+          description: Ended
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /api/connection/keys:
+    post:
+      operationId: createConnectionKey
+      summary: Make a key for one of the devices of the app
+      tags: [Connected apps]
+      security:
+        - connectionKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConnectionKeyRequest'
+      responses:
+        '201':
+          description: Created (includes the key once)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedConnectionKey'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+
+  /api/connection/keys/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteConnectionKey
+      summary: Delete a key that the connection made
+      tags: [Connected apps]
+      security:
+        - connectionKey: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /api/users:
     get:
       operationId: listUsers
@@ -815,6 +992,15 @@ components:
       description: >
         Personal access token created via POST /api/auth/tokens (session required).
         Prefix is `gls_`. Same authorization as the owning user on list/item routes.
+    connectionKey:
+      type: http
+      scheme: bearer
+      bearerFormat: glc_
+      description: >
+        A connection's own key, from POST /api/connections/token. It and the keys
+        that it makes also work as bearerAuth on GET and POST /api/lists, on
+        /api/lists/{id}/items, /api/lists/{id}/items/checked and /api/items/{id}.
+        Everything else is 403.
 
   parameters:
     ListId:
@@ -867,8 +1053,15 @@ components:
 
     AuthConfig:
       type: object
-      required: [registrationOpen, passwordLoginEnabled, oidc]
+      required: [app, connections, registrationOpen, passwordLoginEnabled, oidc]
       properties:
+        app:
+          type: string
+          enum: [genesis-lists]
+          description: So that another program knows what it found
+        connections:
+          type: boolean
+          description: Whether other programs can be let in at `/connect`
         registrationOpen:
           type: boolean
         passwordLoginEnabled:
@@ -935,13 +1128,13 @@ components:
         - $ref: '#/components/schemas/AuthCredentials'
         - type: object
           properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: >
-            Optional display name. Defaults to the local part of the email.
-            Control characters and bidi overrides are refused.
+            name:
+              type: string
+              minLength: 1
+              maxLength: 64
+              description: >
+                Optional display name. Defaults to the local part of the email.
+                Control characters and bidi overrides are refused.
 
     UpdateProfileRequest:
       type: object
@@ -1051,6 +1244,133 @@ components:
           format: email
           description: >
             Login identifier. Present unless `DIRECTORY_SHOW_EMAILS=false`.
+
+    AllowConnectionRequest:
+      type: object
+      required: [name, redirectUri, codeChallenge]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        redirectUri:
+          type: string
+          description: http://<private IPv4 address>/back
+          example: http://192.168.1.10:8002/back
+        codeChallenge:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: PKCE S256
+
+    ConnectionCode:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+
+    ConnectionTokenRequest:
+      type: object
+      required: [code, codeVerifier, redirectUri]
+      properties:
+        code:
+          type: string
+        codeVerifier:
+          type: string
+          pattern: '^[A-Za-z0-9._~-]{43,128}$'
+        redirectUri:
+          type: string
+          description: http://<private IPv4 address>/back
+          example: http://192.168.1.10:8002/back
+
+    ConnectionToken:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          description: Prefix `glc_`
+
+    ConnectionKey:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    CreateConnectionKeyRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+
+    CreatedConnectionKey:
+      type: object
+      required: [id, name, key]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        key:
+          type: string
+          description: Prefix `glc_`
+
+    Connection:
+      type: object
+      required: [id, name, userId, userName, keys]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionKey'
+
+    AllowedConnection:
+      type: object
+      required: [id, name, createdAt, lastUsedAt, keys]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionKey'
+
+    AllowedConnections:
+      type: object
+      required: [connections]
+      properties:
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedConnection'
 
     ListItemPreview:
       type: object

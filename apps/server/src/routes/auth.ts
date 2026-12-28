@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import argon2 from "argon2";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
   authCredentialsSchema,
   changePasswordSchema,
@@ -29,8 +29,10 @@ import {
   OIDC_STATE_COOKIE,
   SESSION_COOKIE,
   SESSION_DAYS,
+  hashSecret,
   nowIso,
   pathAllowsBearerAuth,
+  readBearerToken,
   requireSessionUser,
   sendError,
   uuid,
@@ -40,10 +42,6 @@ import { z } from "zod";
 
 /** Prefix for personal access tokens (plaintext shown once on create). */
 const API_TOKEN_PREFIX = "gls_";
-
-function hashApiToken(token: string): string {
-  return createHash("sha256").update(token, "utf8").digest("hex");
-}
 
 function generateApiToken(): string {
   return `${API_TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
@@ -179,14 +177,6 @@ export async function registerAuth(
     return unsigned.value;
   }
 
-  function readBearerToken(request: FastifyRequest): string | undefined {
-    const header = request.headers.authorization;
-    if (!header) return undefined;
-    const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
-    if (!match) return undefined;
-    return match[1];
-  }
-
   app.addHook("preHandler", async (request) => {
     const sessionId = readSessionId(request);
     if (sessionId) {
@@ -214,7 +204,7 @@ export async function registerAuth(
     const bearer = readBearerToken(request);
     if (!bearer || !bearer.startsWith(API_TOKEN_PREFIX)) return;
 
-    const tokenHash = hashApiToken(bearer);
+    const tokenHash = hashSecret(bearer);
     const row = db
       .prepare(
         `SELECT t.id AS token_id, u.id AS id, u.email AS email, u.name AS name
@@ -417,6 +407,8 @@ export async function registerAuth(
   }));
 
   app.get("/api/auth/config", async () => ({
+    app: "genesis-lists" as const,
+    connections: true,
     registrationOpen: registrationOpen(),
     passwordLoginEnabled: passwordLoginEnabled(),
     oidc: {
@@ -800,7 +792,7 @@ export async function registerAuth(
       sessionUser.id,
     );
 
-    // Lockout: invalidate other sessions and revoke all PATs.
+    // Lockout: invalidate other sessions, revoke all PATs and end all connections.
     const sessionId = readSessionId(request);
     if (sessionId) {
       db.prepare(`DELETE FROM sessions WHERE user_id = ? AND id != ?`).run(
@@ -811,6 +803,8 @@ export async function registerAuth(
       db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(sessionUser.id);
     }
     db.prepare(`DELETE FROM api_tokens WHERE user_id = ?`).run(sessionUser.id);
+    db.prepare(`DELETE FROM connections WHERE user_id = ?`).run(sessionUser.id);
+    db.prepare(`DELETE FROM connection_codes WHERE user_id = ?`).run(sessionUser.id);
 
     return reply.status(204).send();
   });
@@ -847,7 +841,7 @@ export async function registerAuth(
 
     const id = uuid();
     const token = generateApiToken();
-    const tokenHash = hashApiToken(token);
+    const tokenHash = hashSecret(token);
     const createdAt = nowIso();
 
     db.prepare(

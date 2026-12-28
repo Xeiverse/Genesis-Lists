@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ApiErrorBody, ErrorCode } from "@genesis-lists/shared";
 
@@ -76,14 +77,25 @@ export function resolveSessionSecret(opts: {
 
 export type AuthUser = { id: string; email: string; name: string };
 
-/** How the request was authenticated (session cookie vs Bearer PAT). */
-export type AuthMethod = "session" | "bearer";
+/** How the request was authenticated (session cookie, Bearer PAT, or a connection's key). */
+export type AuthMethod = "session" | "bearer" | "connection";
 
 declare module "fastify" {
   interface FastifyRequest {
     user?: AuthUser;
     authMethod?: AuthMethod;
   }
+}
+
+/** Tokens and keys are random, so a plain hash is enough to store them by. */
+export function hashSecret(secret: string): string {
+  return createHash("sha256").update(secret, "utf8").digest("hex");
+}
+
+export function readBearerToken(request: FastifyRequest): string | undefined {
+  const header = request.headers.authorization;
+  if (!header) return undefined;
+  return /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1];
 }
 
 export function nowIso() {

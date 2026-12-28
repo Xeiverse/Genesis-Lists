@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Connected apps
+
+- Programs at home, such as Genesis, can be let in on the page `/connect`, without copying a token ([ADR 0008](docs/adr/0008-connections.md)). Each gets keys that work with lists only. Settings shows them and ends them
+- `GET /api/auth/config` also says `app` and `connections`
+- Changing your password also ends connected apps
+
+Schema version 7 adds three tables. Existing databases upgrade in place.
+
 ## 0.4.0
 
 Package, image, Compose, OpenAPI, and Android `versionName` labels aligned to 0.4.0. The Android PATCH-null and inline-edit keyboard follow-up already shipped in **0.3.3** (tagged on the 0.3.2-labeled tree). This release makes `/api/health`, Compose defaults, and the APK `versionName` match.

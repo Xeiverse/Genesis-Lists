@@ -2,13 +2,15 @@
 
 ## Unreleased
 
+## 0.5.0
+
 ### Connected apps
 
 - Programs at home, such as Genesis, can be let in on the page `/connect`, without copying a token ([ADR 0008](docs/adr/0008-connections.md)). Each gets keys that work with lists only. Settings shows them and ends them
 - `GET /api/auth/config` also says `app` and `connections`
 - Changing your password also ends connected apps
 
-Schema version 7 adds three tables. Existing databases upgrade in place.
+Schema version 7 adds three tables. Existing databases upgrade in place. Back up first, as before every upgrade.
 
 ## 0.4.0
 

@@ -51,7 +51,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uk.co.xeiverse.genesislists.data.ListsRepository
@@ -378,24 +377,32 @@ private fun ListCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
+            val uncheckedCount = (list.itemCount - list.checkedItemCount).coerceAtLeast(0)
+            val moreUnchecked = (uncheckedCount - list.previewItems.size).coerceAtLeast(0)
+            val checkedCount = list.checkedItemCount
+
             list.previewItems.take(8).forEach { preview ->
                 Text(
                     preview.text,
                     style = MaterialTheme.typography.bodySmall,
-                    textDecoration = if (preview.checked) TextDecoration.LineThrough else null,
-                    color = if (preview.checked) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val more = list.itemCount - list.previewItems.size
-            if (more > 0) {
+            if (moreUnchecked > 0) {
                 Text(
-                    "+$more more",
+                    "+$moreUnchecked more",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (checkedCount > 0) {
+                if (list.previewItems.isNotEmpty() || moreUnchecked > 0) {
+                    Spacer(Modifier.height(4.dp))
+                }
+                Text(
+                    if (checkedCount == 1) "+ 1 ticked item" else "+ $checkedCount ticked items",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

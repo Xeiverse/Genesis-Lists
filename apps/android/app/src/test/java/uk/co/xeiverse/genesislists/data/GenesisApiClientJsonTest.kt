@@ -8,6 +8,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import uk.co.xeiverse.genesislists.data.api.GenesisApiClient
+import uk.co.xeiverse.genesislists.data.api.ListDto
 import uk.co.xeiverse.genesislists.data.api.RegisterBody
 import uk.co.xeiverse.genesislists.data.api.UpdateItemBody
 
@@ -68,5 +69,24 @@ class GenesisApiClientJsonTest {
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test
+    fun listDto_parsesCheckedItemCountAndDefaultsToZero() {
+        val withCount = json.decodeFromString<ListDto>(
+            """{"id":"l1","name":"Groceries","createdAt":"2026-01-01T00:00:00.000Z",""" +
+                """"updatedAt":"2026-01-01T00:00:00.000Z","previewItems":[],"itemCount":4,""" +
+                """"checkedItemCount":2,"isOwner":true,"ownerName":"alice"}""",
+        )
+        assertEquals(4, withCount.itemCount)
+        assertEquals(2, withCount.checkedItemCount)
+
+        val withoutCount = json.decodeFromString<ListDto>(
+            """{"id":"l2","name":"Legacy","createdAt":"2026-01-01T00:00:00.000Z",""" +
+                """"updatedAt":"2026-01-01T00:00:00.000Z","previewItems":[],"itemCount":1,""" +
+                """"isOwner":true,"ownerName":"alice"}""",
+        )
+        assertEquals(1, withoutCount.itemCount)
+        assertEquals(0, withoutCount.checkedItemCount)
     }
 }

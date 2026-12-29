@@ -64,6 +64,7 @@ data class ListDto(
     val updatedAt: String,
     val previewItems: List<ListItemPreviewDto> = emptyList(),
     val itemCount: Int = 0,
+    val checkedItemCount: Int = 0,
     val isOwner: Boolean = true,
     val ownerName: String = "",
 )

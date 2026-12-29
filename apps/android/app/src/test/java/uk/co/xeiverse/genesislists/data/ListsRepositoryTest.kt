@@ -13,6 +13,7 @@ import uk.co.xeiverse.genesislists.data.prefs.PersistentCookieJar
 import uk.co.xeiverse.genesislists.data.prefs.ServerSettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -34,6 +35,8 @@ class ListsRepositoryTest {
         id: String,
         name: String,
         updatedAt: String = "2026-01-01T00:00:00.000Z",
+        itemCount: Int = 1,
+        checkedItemCount: Int = 0,
     ) = ListDto(
         id = id,
         name = name,
@@ -42,7 +45,8 @@ class ListsRepositoryTest {
         previewItems = listOf(
             ListItemPreviewDto(id = "$id-p1", text = "milk", checked = false),
         ),
-        itemCount = 1,
+        itemCount = itemCount,
+        checkedItemCount = checkedItemCount,
         isOwner = true,
         ownerName = "alice",
     )
@@ -64,6 +68,7 @@ class ListsRepositoryTest {
         createdAt = createdAt,
         updatedAt = updatedAt,
         itemCount = itemCount,
+        checkedItemCount = checkedItemCount,
         isOwner = isOwner,
         ownerName = ownerName,
         previewJson = json.encodeToString(previewItems),
@@ -112,6 +117,23 @@ class ListsRepositoryTest {
         assertFalse(ids.contains("orphan"))
         assertEquals(emptyList<ItemEntity>(), dao.getItems("orphan"))
         assertEquals(setOf("a-item"), dao.getItems("a").map { it.id }.toSet())
+    }
+
+    @Test
+    fun mergeListsCache_roundTripsCheckedItemCount() = runTest {
+        val dao = InMemoryCacheDao()
+        val repo = repository(dao, online = true)
+
+        repo.mergeListsCache(
+            listOf(
+                sampleList("l1", "Groceries", itemCount = 5, checkedItemCount = 3),
+            ),
+        )
+
+        val observed = repo.observeLists().first()
+        assertEquals(1, observed.size)
+        assertEquals(5, observed.first().itemCount)
+        assertEquals(3, observed.first().checkedItemCount)
     }
 
     @Test

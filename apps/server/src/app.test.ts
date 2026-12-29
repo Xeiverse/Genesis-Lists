@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
+import { PREVIEW_ITEM_LIMIT } from "@genesis-lists/shared";
 import { buildApp } from "./app.js";
 import { OidcLoginError } from "./oidc.js";
 import { BODY_LIMIT_BYTES } from "./util.js";
@@ -341,6 +342,7 @@ describe("Genesis Lists API contract", async () => {
     listId = create.json().id;
     assert.deepEqual(create.json().previewItems, []);
     assert.equal(create.json().itemCount, 0);
+    assert.equal(create.json().checkedItemCount, 0);
     assert.equal(create.json().isOwner, true);
     assert.equal(create.json().ownerName, "alice");
 
@@ -354,6 +356,7 @@ describe("Genesis Lists API contract", async () => {
     assert.equal(list.json().lists[0].name, "Groceries");
     assert.deepEqual(list.json().lists[0].previewItems, []);
     assert.equal(list.json().lists[0].itemCount, 0);
+    assert.equal(list.json().lists[0].checkedItemCount, 0);
     assert.equal(list.json().lists[0].isOwner, true);
     assert.equal(list.json().lists[0].ownerName, "alice");
   });
@@ -377,6 +380,7 @@ describe("Genesis Lists API contract", async () => {
     assert.equal(res.statusCode, 200);
     assert.equal(res.json().name, "Weekly shop");
     assert.equal(res.json().itemCount, 0);
+    assert.equal(res.json().checkedItemCount, 0);
     assert.deepEqual(res.json().previewItems, []);
   });
 
@@ -398,6 +402,7 @@ describe("Genesis Lists API contract", async () => {
       headers: { cookie: cookieA },
     });
     assert.equal(listed.json().lists[0].itemCount, 1);
+    assert.equal(listed.json().lists[0].checkedItemCount, 0);
     assert.equal(listed.json().lists[0].previewItems.length, 1);
     assert.equal(listed.json().lists[0].previewItems[0].id, itemId);
     assert.equal(listed.json().lists[0].previewItems[0].text, "Milk");
@@ -411,6 +416,7 @@ describe("Genesis Lists API contract", async () => {
     assert.equal(listsWithPreview.statusCode, 200);
     const previewList = listsWithPreview.json().lists[0];
     assert.equal(previewList.itemCount, 1);
+    assert.equal(previewList.checkedItemCount, 0);
     assert.equal(previewList.previewItems.length, 1);
     assert.equal(previewList.previewItems[0].text, "Milk");
     assert.equal(previewList.previewItems[0].checked, false);
@@ -423,6 +429,7 @@ describe("Genesis Lists API contract", async () => {
     });
     assert.equal(renamed.statusCode, 200);
     assert.equal(renamed.json().itemCount, 1);
+    assert.equal(renamed.json().checkedItemCount, 0);
     assert.equal(renamed.json().previewItems[0].text, "Milk");
 
     const patch = await app.inject({
@@ -442,6 +449,145 @@ describe("Genesis Lists API contract", async () => {
     });
     assert.equal(items.json().items.length, 1);
     assert.equal(items.json().items[0].text, "Oat milk");
+  });
+
+  await it("list previews show only unticked items up to limit and report checkedItemCount", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/lists",
+      headers: { cookie: cookieA },
+      payload: { name: "Preview test" },
+    });
+    assert.equal(created.statusCode, 201);
+    const previewListId = created.json().id as string;
+
+    const getPreviewList = async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/lists",
+        headers: { cookie: cookieA },
+      });
+      assert.equal(res.statusCode, 200);
+      return (res.json().lists as Array<{
+        id: string;
+        itemCount: number;
+        checkedItemCount: number;
+        previewItems: Array<{ id: string; text: string; checked: boolean }>;
+      }>).find((l) => l.id === previewListId)!;
+    };
+
+    const itemIds: string[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/lists/${previewListId}/items`,
+        headers: { cookie: cookieA },
+        payload: { text: `Item ${i}` },
+      });
+      assert.equal(res.statusCode, 201);
+      itemIds.push(res.json().id as string);
+    }
+
+    // Tick position 0 and position 2; previews should skip them and fill all 8 slots.
+    for (const idx of [0, 2]) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/items/${itemIds[idx]}`,
+        headers: { cookie: cookieA },
+        payload: { checked: true },
+      });
+      assert.equal(res.statusCode, 200);
+    }
+
+    const mixed = await getPreviewList();
+    assert.equal(mixed.itemCount, 12);
+    assert.equal(mixed.checkedItemCount, 2);
+    assert.equal(mixed.previewItems.length, PREVIEW_ITEM_LIMIT);
+    assert.deepEqual(
+      mixed.previewItems.map((i) => i.text),
+      ["Item 1", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8", "Item 9"],
+    );
+    assert.ok(mixed.previewItems.every((i) => i.checked === false));
+
+    // PATCH /api/lists/:id returns the same unticked previews and counts.
+    const patchedList = await app.inject({
+      method: "PATCH",
+      url: `/api/lists/${previewListId}`,
+      headers: { cookie: cookieA },
+      payload: { name: "Preview renamed" },
+    });
+    assert.equal(patchedList.statusCode, 200);
+    assert.equal(patchedList.json().itemCount, 12);
+    assert.equal(patchedList.json().checkedItemCount, 2);
+    assert.deepEqual(
+      (patchedList.json().previewItems as Array<{ text: string }>).map((i) => i.text),
+      ["Item 1", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8", "Item 9"],
+    );
+
+    // Unticking position 0 restores it at the front of previewItems.
+    const untick = await app.inject({
+      method: "PATCH",
+      url: `/api/items/${itemIds[0]}`,
+      headers: { cookie: cookieA },
+      payload: { checked: false },
+    });
+    assert.equal(untick.statusCode, 200);
+
+    const restored = await getPreviewList();
+    assert.equal(restored.itemCount, 12);
+    assert.equal(restored.checkedItemCount, 1);
+    assert.equal(restored.previewItems.length, PREVIEW_ITEM_LIMIT);
+    assert.deepEqual(
+      restored.previewItems.map((i) => i.text),
+      ["Item 0", "Item 1", "Item 3", "Item 4", "Item 5", "Item 6", "Item 7", "Item 8"],
+    );
+
+    // Tick every item: previewItems is empty while itemCount and checkedItemCount equal 12.
+    for (const id of itemIds) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/items/${id}`,
+        headers: { cookie: cookieA },
+        payload: { checked: true },
+      });
+      assert.equal(res.statusCode, 200);
+    }
+
+    const allTicked = await getPreviewList();
+    assert.equal(allTicked.itemCount, 12);
+    assert.equal(allTicked.checkedItemCount, 12);
+    assert.deepEqual(allTicked.previewItems, []);
+
+    // Untick one item, then clear checked items: checkedItemCount resets to 0.
+    const keepOne = await app.inject({
+      method: "PATCH",
+      url: `/api/items/${itemIds[5]}`,
+      headers: { cookie: cookieA },
+      payload: { checked: false },
+    });
+    assert.equal(keepOne.statusCode, 200);
+
+    const clearRes = await app.inject({
+      method: "DELETE",
+      url: `/api/lists/${previewListId}/items/checked`,
+      headers: { cookie: cookieA },
+    });
+    assert.equal(clearRes.statusCode, 204);
+
+    const afterClear = await getPreviewList();
+    assert.equal(afterClear.itemCount, 1);
+    assert.equal(afterClear.checkedItemCount, 0);
+    assert.deepEqual(
+      afterClear.previewItems.map((i) => ({ text: i.text, checked: i.checked })),
+      [{ text: "Item 5", checked: false }],
+    );
+
+    const removed = await app.inject({
+      method: "DELETE",
+      url: `/api/lists/${previewListId}`,
+      headers: { cookie: cookieA },
+    });
+    assert.equal(removed.statusCode, 204);
   });
 
   await it("clear checked items leaves unchecked and is idempotent", async () => {

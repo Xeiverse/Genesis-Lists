@@ -18,6 +18,7 @@ data class ListEntity(
     val createdAt: String,
     val updatedAt: String,
     val itemCount: Int,
+    val checkedItemCount: Int = 0,
     val isOwner: Boolean,
     val ownerName: String,
     val previewJson: String,
@@ -114,7 +115,7 @@ interface CacheDao {
     }
 }
 
-@Database(entities = [ListEntity::class, ItemEntity::class], version = 1, exportSchema = false)
+@Database(entities = [ListEntity::class, ItemEntity::class], version = 2, exportSchema = false)
 abstract class GenesisDatabase : RoomDatabase() {
     abstract fun cacheDao(): CacheDao
 }

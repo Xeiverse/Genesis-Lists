@@ -673,7 +673,7 @@ paths:
       operationId: listLists
       summary: List lists owned by or shared with the current user
       description: >
-        Each list includes itemCount, up to 8 previewItems (by position), isOwner, and ownerName.
+        Each list includes itemCount, checkedItemCount, up to 8 unticked previewItems (by position), isOwner, and ownerName.
         Accepts a session cookie or `Authorization: Bearer` personal access token.
       tags: [Lists]
       security:
@@ -1393,6 +1393,7 @@ components:
         - updatedAt
         - previewItems
         - itemCount
+        - checkedItemCount
         - isOwner
         - ownerName
       properties:
@@ -1410,7 +1411,7 @@ components:
         previewItems:
           type: array
           description: >
-            First 8 items by position for homepage card previews.
+            First 8 unticked items by position for homepage card previews.
             Populated on GET /api/lists and PATCH /api/lists/{id}; empty on create.
           items:
             $ref: '#/components/schemas/ListItemPreview'
@@ -1418,7 +1419,15 @@ components:
           type: integer
           minimum: 0
           description: >
-            Total items in the list; used with previewItems for "+N more".
+            Total items in the list (unticked + ticked); used with checkedItemCount
+            and previewItems for "+N more".
+            Populated on GET /api/lists and PATCH /api/lists/{id}; 0 on create.
+        checkedItemCount:
+          type: integer
+          minimum: 0
+          description: >
+            Number of ticked items in the list; shown as "+ N ticked item(s)" on
+            homepage cards.
             Populated on GET /api/lists and PATCH /api/lists/{id}; 0 on create.
         isOwner:
           type: boolean

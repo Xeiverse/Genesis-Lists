@@ -54,7 +54,7 @@ In the UI, a shared mark (MUI `ReceiptLong` on the same green tile) appears only
 - Top app bar: inverted product mark, product name “Genesis Lists”, circular avatar with display-name initial opening a menu (Settings, Log out). List detail and Settings do not repeat the mark.
 - Search field below the app bar: filters lists by name or preview item text (client-side).
 - Body: Keep-style multi-column masonry of list cards (1 / 2 / 3 columns by breakpoint). Card heights vary with preview content; cards do not stretch to match neighbors in a row.
-- Each card: list name; when `isOwner` is false, a short “Shared by {ownerName}” line; up to 8 preview item lines (checked items struck through); optional “+N more”; overflow menu.
+- Each card: list name; when `isOwner` is false, a short “Shared by {ownerName}” line; up to 8 unticked preview item lines; optional “+N more” when additional unticked items exist; optional “+ N ticked item” / “+ N ticked items” at the bottom when ticked items exist; overflow menu. “Empty list” is shown only when the list has zero items total (a fully ticked list shows “+ N ticked item(s)”).
 - Overflow (owner): Rename, Share, Delete.
 - Overflow (member): Rename, Leave list (confirm).
 - Empty state: short copy + CTA to create first list.

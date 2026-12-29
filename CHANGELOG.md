@@ -11,7 +11,7 @@
 
 ### Android
 
-- Opening the app while signed in but without a connection shows the cached lists instead of the sign-in screen. The same goes for a server that times out or answers with an error
+- Opening the app while signed in but without a connection shows the cached lists instead of the sign-in screen. The same goes for a server that answers with an error, or not at all within 3 seconds
 - If the server no longer accepts the session, the app returns to sign-in and clears its cached lists
 
 No schema change. Existing databases upgrade in place.

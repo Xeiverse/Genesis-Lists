@@ -135,7 +135,14 @@ class ApiException(
     val status: Int,
     val code: String,
     override val message: String,
-) : Exception(message)
+) : Exception(message) {
+    /**
+     * The server does not accept the session. A 401 without the server's own error code comes
+     * from something in front of it, such as a reverse proxy, and does not count.
+     */
+    val isSessionRejected: Boolean
+        get() = status == 401 && code == "UNAUTHORIZED"
+}
 
 object OAuthDeepLink {
     const val SCHEME = "uk.co.xeiverse.genesislists"

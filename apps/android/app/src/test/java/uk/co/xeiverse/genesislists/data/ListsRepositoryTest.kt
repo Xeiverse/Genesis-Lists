@@ -11,10 +11,14 @@ import uk.co.xeiverse.genesislists.data.db.ItemEntity
 import uk.co.xeiverse.genesislists.data.db.ListEntity
 import uk.co.xeiverse.genesislists.data.prefs.PersistentCookieJar
 import uk.co.xeiverse.genesislists.data.prefs.ServerSettingsStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -425,6 +429,87 @@ class ListsRepositoryTest {
         assertFalse(repo.hasSession())
     }
 
+    @Test
+    fun sessionRejected_dropsSessionAndCacheAndSignals() = runTest {
+        val result = refreshListsAgainst(
+            okhttp3.mockwebserver.MockResponse()
+                .setResponseCode(401)
+                .setBody("""{"error":{"code":"UNAUTHORIZED","message":"Authentication required"}}"""),
+        )
+        assertEquals(401, result.failure.status)
+        assertEquals(1, result.rejections)
+        assertFalse(result.hasSession)
+        assertTrue(result.cachedLists.isEmpty())
+    }
+
+    @Test
+    fun serverError_keepsSessionAndCache() = runTest {
+        val result = refreshListsAgainst(
+            okhttp3.mockwebserver.MockResponse().setResponseCode(503),
+        )
+        assertEquals(503, result.failure.status)
+        assertEquals(0, result.rejections)
+        assertTrue(result.hasSession)
+        assertEquals(listOf("cached"), result.cachedLists)
+    }
+
+    @Test
+    fun unauthorizedFromProxy_keepsSessionAndCache() = runTest {
+        val result = refreshListsAgainst(
+            okhttp3.mockwebserver.MockResponse()
+                .setResponseCode(401)
+                .setBody("<html>Proxy sign-in</html>"),
+        )
+        assertEquals(401, result.failure.status)
+        assertEquals(0, result.rejections)
+        assertTrue(result.hasSession)
+        assertEquals(listOf("cached"), result.cachedLists)
+    }
+
+    private class RefreshOutcome(
+        val failure: ApiException,
+        val rejections: Int,
+        val hasSession: Boolean,
+        val cachedLists: List<String>,
+    )
+
+    /** Signed in with one cached list; the server answers the refresh with [response]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun TestScope.refreshListsAgainst(
+        response: okhttp3.mockwebserver.MockResponse,
+    ): RefreshOutcome {
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.enqueue(response)
+        server.start()
+        try {
+            val dao = InMemoryCacheDao()
+            dao.replaceAllLists(listOf(sampleList("cached", "From cache").toEntity()))
+            val (repo, cookieJar) = repositoryAgainstServer(server, dao)
+            val url = server.url("/")
+            cookieJar.saveFromResponse(
+                url,
+                listOf(Cookie.parse(url, "${PersistentCookieJar.SESSION_COOKIE}=s; Path=/; Max-Age=86400")!!),
+            )
+            assertTrue(repo.hasSession())
+
+            var rejections = 0
+            val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+                repo.sessionRejected.collect { rejections++ }
+            }
+            val failure = try {
+                repo.refreshLists()
+                throw AssertionError("expected ApiException")
+            } catch (e: ApiException) {
+                e
+            }
+            testScheduler.advanceUntilIdle()
+            collector.cancel()
+            return RefreshOutcome(failure, rejections, repo.hasSession(), dao.getLists().map { it.id })
+        } finally {
+            server.shutdown()
+        }
+    }
+
     private fun repository(dao: CacheDao, online: Boolean): ListsRepository {
         val client = GenesisApiClient(
             baseUrlProvider = { "https://example.test" },
@@ -441,6 +526,7 @@ class ListsRepositoryTest {
 
     private fun repositoryAgainstServer(
         server: okhttp3.mockwebserver.MockWebServer,
+        dao: CacheDao = InMemoryCacheDao(),
     ): Pair<ListsRepository, PersistentCookieJar> {
         val settings = ServerSettingsStore(InMemorySharedPreferences())
         val cookieJar = PersistentCookieJar(InMemorySharedPreferences())
@@ -451,7 +537,7 @@ class ListsRepositoryTest {
         )
         val repo = ListsRepository(
             api = client,
-            dao = InMemoryCacheDao(),
+            dao = dao,
             settings = settings,
             cookieJar = cookieJar,
             connectivity = ConnectivityMonitor { true },

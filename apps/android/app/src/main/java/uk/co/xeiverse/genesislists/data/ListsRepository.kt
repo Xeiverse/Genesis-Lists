@@ -19,6 +19,9 @@ import uk.co.xeiverse.genesislists.data.db.ListEntity
 import uk.co.xeiverse.genesislists.data.prefs.PersistentCookieJar
 import uk.co.xeiverse.genesislists.data.prefs.ServerSettingsStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -46,6 +49,11 @@ class ListsRepository(
     private val connectivity: ConnectivityMonitor,
     private val json: Json = GenesisApiClient.defaultJson,
 ) {
+    private val _sessionRejected = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits when the server rejects the session on a list or item call; sign-in is needed. */
+    val sessionRejected: SharedFlow<Unit> = _sessionRejected.asSharedFlow()
+
     fun observeLists(): Flow<List<ListDto>> =
         dao.observeLists().map { entities -> entities.map { it.toDto(json) } }
 
@@ -157,10 +165,30 @@ class ListsRepository(
         try {
             if (isOnline()) api.logout()
         } finally {
-            cookieJar.clear()
-            dao.clearAll()
+            dropSession()
         }
     }
+
+    /**
+     * Forget the session and the cache that belongs to it. Needed after a rejected session too:
+     * a leftover cookie makes [hasSession] true, which skips the OIDC ticket exchange.
+     */
+    suspend fun dropSession() {
+        cookieJar.clear()
+        dao.clearAll()
+    }
+
+    /** Runs a list or item call; if the server rejects the session, drops it and signals. */
+    private suspend fun <T> withSession(call: suspend () -> T): T =
+        try {
+            call()
+        } catch (e: ApiException) {
+            if (e.isSessionRejected) {
+                dropSession()
+                _sessionRejected.tryEmit(Unit)
+            }
+            throw e
+        }
 
     suspend fun changePassword(current: String, newPassword: String) {
         requireOnline()
@@ -175,7 +203,7 @@ class ListsRepository(
         if (!isOnline()) {
             return dao.getLists().map { it.toDto(json) }
         }
-        val lists = api.lists()
+        val lists = withSession { api.lists() }
         mergeListsCache(lists)
         return lists
     }
@@ -184,7 +212,7 @@ class ListsRepository(
         if (!isOnline()) {
             return dao.getItems(listId).map { it.toDto() }
         }
-        val items = api.items(listId)
+        val items = withSession { api.items(listId) }
         mergeItemsCache(listId, items)
         return items
     }
@@ -201,21 +229,21 @@ class ListsRepository(
 
     suspend fun createList(name: String): ListDto {
         requireOnline()
-        val created = api.createList(name)
+        val created = withSession { api.createList(name) }
         refreshLists()
         return created
     }
 
     suspend fun renameList(id: String, name: String): ListDto {
         requireOnline()
-        val updated = api.renameList(id, name)
+        val updated = withSession { api.renameList(id, name) }
         refreshLists()
         return updated
     }
 
     suspend fun deleteList(id: String) {
         requireOnline()
-        api.deleteList(id)
+        withSession { api.deleteList(id) }
         dao.deleteListItems(id)
         dao.deleteList(id)
         refreshLists()
@@ -223,7 +251,7 @@ class ListsRepository(
 
     suspend fun createItem(listId: String, text: String): ListItemDto {
         requireOnline()
-        val item = api.createItem(listId, text)
+        val item = withSession { api.createItem(listId, text) }
         refreshItems(listId)
         refreshLists()
         return item
@@ -231,7 +259,7 @@ class ListsRepository(
 
     suspend fun updateItem(id: String, listId: String, body: UpdateItemBody): ListItemDto {
         requireOnline()
-        val item = api.updateItem(id, body)
+        val item = withSession { api.updateItem(id, body) }
         refreshItems(listId)
         refreshLists()
         return item
@@ -239,14 +267,14 @@ class ListsRepository(
 
     suspend fun deleteItem(id: String, listId: String) {
         requireOnline()
-        api.deleteItem(id)
+        withSession { api.deleteItem(id) }
         refreshItems(listId)
         refreshLists()
     }
 
     suspend fun clearChecked(listId: String) {
         requireOnline()
-        api.clearChecked(listId)
+        withSession { api.clearChecked(listId) }
         refreshItems(listId)
         refreshLists()
     }

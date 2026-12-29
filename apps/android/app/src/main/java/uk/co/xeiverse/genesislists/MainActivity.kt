@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -113,6 +114,18 @@ fun GenesisApp(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // The app can open on cached lists without a connection, so an expired session may only
+    // come to light later, on whichever screen is open then.
+    LaunchedEffect(repository) {
+        repository.sessionRejected.collect {
+            if (navController.currentBackStackEntry?.destination?.route != Routes.Auth.route) {
+                navController.navigate(Routes.Auth.route) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        }
     }
 
     fun openSettings() {

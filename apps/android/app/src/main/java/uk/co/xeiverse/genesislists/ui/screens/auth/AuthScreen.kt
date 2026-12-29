@@ -41,6 +41,7 @@ import uk.co.xeiverse.genesislists.data.api.ApiException
 import uk.co.xeiverse.genesislists.data.api.AuthConfigDto
 import uk.co.xeiverse.genesislists.data.api.OAuthDeepLink
 import uk.co.xeiverse.genesislists.ui.components.BrandMark
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -93,12 +94,20 @@ fun AuthScreen(
 
     LaunchedEffect(Unit) {
         if (repository.hasSession()) {
-            try {
+            val failure = try {
                 repository.me()
-                onAuthenticated()
-                return@LaunchedEffect
-            } catch (_: Exception) {
-                // stale session — fall through to config load
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e
+            }
+            when (SessionStart.destination(repository.hasSession(), failure)) {
+                SessionStart.Destination.Lists -> {
+                    onAuthenticated()
+                    return@LaunchedEffect
+                }
+                SessionStart.Destination.SignIn -> repository.dropSession()
             }
         }
         loadConfig()

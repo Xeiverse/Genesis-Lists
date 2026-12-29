@@ -9,6 +9,11 @@
 - Searching lists matches names and previewed items, so it no longer finds ticked items
 - With a server up to 0.5.0, the Android app leaves ticked items out of the preview and counts them in "+N more"
 
+### Android
+
+- Opening the app while signed in but without a connection shows the cached lists instead of the sign-in screen. The same goes for a server that times out or answers with an error
+- If the server no longer accepts the session, the app returns to sign-in and clears its cached lists
+
 No schema change. Existing databases upgrade in place.
 
 ## 0.5.0

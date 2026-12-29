@@ -81,6 +81,7 @@ The app URL scheme must match `COOKIE_SECURE`. Password login can observe a `Sec
 ## Offline behavior
 
 - **Read:** cached lists/items remain viewable offline.
+- **Session:** when the app opens and cannot confirm the session (offline, timeout, server error), it shows the cache. Only the server rejecting the session leads to sign-in, which also clears the cache.
 - **Write:** create / rename / delete / toggle require network; the UI explains when offline.
 - **Sync:** pull after login, on app resume when online, and via pull-to-refresh. Server is source of truth. Lists removed from the server index also drop their cached items.
 

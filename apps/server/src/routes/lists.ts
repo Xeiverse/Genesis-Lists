@@ -49,6 +49,7 @@ function toListDto(
   opts: {
     previewItems?: ListItemPreviewDto[];
     itemCount?: number;
+    checkedItemCount?: number;
     isOwner: boolean;
     ownerName: string;
   },
@@ -60,6 +61,7 @@ function toListDto(
     updatedAt: row.updated_at,
     previewItems: opts.previewItems ?? [],
     itemCount: opts.itemCount ?? 0,
+    checkedItemCount: opts.checkedItemCount ?? 0,
     isOwner: opts.isOwner,
     ownerName: opts.ownerName,
   };
@@ -68,13 +70,16 @@ function toListDto(
 function loadListPreviews(
   db: Db,
   listIds: string[],
-): Map<string, { previewItems: ListItemPreviewDto[]; itemCount: number }> {
+): Map<
+  string,
+  { previewItems: ListItemPreviewDto[]; itemCount: number; checkedItemCount: number }
+> {
   const result = new Map<
     string,
-    { previewItems: ListItemPreviewDto[]; itemCount: number }
+    { previewItems: ListItemPreviewDto[]; itemCount: number; checkedItemCount: number }
   >();
   for (const id of listIds) {
-    result.set(id, { previewItems: [], itemCount: 0 });
+    result.set(id, { previewItems: [], itemCount: 0, checkedItemCount: 0 });
   }
   if (listIds.length === 0) return result;
 
@@ -82,14 +87,25 @@ function loadListPreviews(
 
   const countRows = db
     .prepare(
-      `SELECT list_id, COUNT(*) AS cnt FROM list_items
+      `SELECT
+         list_id,
+         COUNT(*) AS cnt,
+         COALESCE(SUM(CASE WHEN checked = 1 THEN 1 ELSE 0 END), 0) AS checked_cnt
+       FROM list_items
        WHERE list_id IN (${placeholders})
        GROUP BY list_id`,
     )
-    .all(...listIds) as Array<{ list_id: string; cnt: number }>;
+    .all(...listIds) as Array<{
+    list_id: string;
+    cnt: number;
+    checked_cnt: number;
+  }>;
   for (const row of countRows) {
     const entry = result.get(row.list_id);
-    if (entry) entry.itemCount = row.cnt;
+    if (entry) {
+      entry.itemCount = row.cnt;
+      entry.checkedItemCount = row.checked_cnt;
+    }
   }
 
   const previewRows = db
@@ -99,7 +115,7 @@ function loadListPreviews(
          SELECT id, list_id, text, checked, position,
            ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY position ASC) AS rn
          FROM list_items
-         WHERE list_id IN (${placeholders})
+         WHERE list_id IN (${placeholders}) AND checked = 0
        )
        WHERE rn <= ?
        ORDER BY list_id ASC, position ASC`,
@@ -225,10 +241,12 @@ export async function registerListRoutes(
         const preview = previews.get(row.id) ?? {
           previewItems: [],
           itemCount: 0,
+          checkedItemCount: 0,
         };
         return toListDto(row, {
           previewItems: preview.previewItems,
           itemCount: preview.itemCount,
+          checkedItemCount: preview.checkedItemCount,
           isOwner: row.owner_id === user.id,
           ownerName: row.owner_name,
         });
@@ -293,7 +311,11 @@ export async function registerListRoutes(
     );
 
     const previews = loadListPreviews(db, [id]);
-    const preview = previews.get(id) ?? { previewItems: [], itemCount: 0 };
+    const preview = previews.get(id) ?? {
+      previewItems: [],
+      itemCount: 0,
+      checkedItemCount: 0,
+    };
 
     return reply.send(
       toListDto(
@@ -301,6 +323,7 @@ export async function registerListRoutes(
         {
           previewItems: preview.previewItems,
           itemCount: preview.itemCount,
+          checkedItemCount: preview.checkedItemCount,
           isOwner: access === "owner",
           ownerName: existing.owner_name,
         },

@@ -80,7 +80,7 @@ How a program is let in ([ADR 0008](adr/0008-connections.md)):
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/lists` | Yes (session or Bearer) | Lists owned by or shared with the current user (includes `previewItems` up to 8, `itemCount`, `isOwner`, `ownerName`) |
+| GET | `/api/lists` | Yes (session or Bearer) | Lists owned by or shared with the current user (includes `previewItems` up to 8 unticked, `itemCount`, `checkedItemCount`, `isOwner`, `ownerName`) |
 | POST | `/api/lists` | Yes (session or Bearer) | Create list `{ "name": "..." }` (`isOwner: true`) |
 | PATCH | `/api/lists/{id}` | Yes (session or Bearer) | Rename `{ "name": "..." }` — owner or member |
 | DELETE | `/api/lists/{id}` | Yes (session or Bearer) | Delete list + items — **owner only**; member → `403` |

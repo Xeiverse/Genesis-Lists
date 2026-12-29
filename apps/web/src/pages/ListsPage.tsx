@@ -35,6 +35,56 @@ import { AppMark } from "../AppMark";
 import { useAuth } from "../auth";
 import { ShareListDialog } from "../ShareListDialog";
 
+function ListCardPreview({ list }: { list: ListDto }) {
+  const uncheckedCount = Math.max(0, list.itemCount - list.checkedItemCount);
+  const moreUnchecked = Math.max(0, uncheckedCount - list.previewItems.length);
+  const checkedCount = list.checkedItemCount;
+
+  if (list.previewItems.length === 0 && moreUnchecked === 0 && checkedCount === 0) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        Empty list
+      </Typography>
+    );
+  }
+
+  return (
+    <Stack spacing={0.25}>
+      {list.previewItems.map((item) => (
+        <Typography
+          key={item.id}
+          variant="body2"
+          sx={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {item.text}
+        </Typography>
+      ))}
+      {moreUnchecked > 0 && (
+        <Typography variant="caption" color="text.secondary">
+          +{moreUnchecked} more
+        </Typography>
+      )}
+      {checkedCount > 0 && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={
+            list.previewItems.length > 0 || moreUnchecked > 0
+              ? { pt: 0.5 }
+              : undefined
+          }
+        >
+          + {checkedCount} {checkedCount === 1 ? "ticked item" : "ticked items"}
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
 export function ListsPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -247,34 +297,7 @@ export function ListsPage() {
                           Shared by {list.ownerName}
                         </Typography>
                       )}
-                      {list.previewItems.length === 0 ? (
-                        <Typography variant="body2" color="text.secondary">
-                          Empty list
-                        </Typography>
-                      ) : (
-                        <Stack spacing={0.25}>
-                          {list.previewItems.map((item) => (
-                            <Typography
-                              key={item.id}
-                              variant="body2"
-                              sx={{
-                                textDecoration: item.checked ? "line-through" : "none",
-                                opacity: item.checked ? 0.6 : 1,
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              {item.text}
-                            </Typography>
-                          ))}
-                          {list.itemCount > list.previewItems.length && (
-                            <Typography variant="caption" color="text.secondary">
-                              +{list.itemCount - list.previewItems.length} more
-                            </Typography>
-                          )}
-                        </Stack>
-                      )}
+                      <ListCardPreview list={list} />
                     </CardContent>
                   </CardActionArea>
                 </Box>

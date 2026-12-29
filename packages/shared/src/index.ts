@@ -240,6 +240,7 @@ export type ListDto = {
   updatedAt: string;
   previewItems: ListItemPreviewDto[];
   itemCount: number;
+  checkedItemCount: number;
   isOwner: boolean;
   ownerName: string;
 };

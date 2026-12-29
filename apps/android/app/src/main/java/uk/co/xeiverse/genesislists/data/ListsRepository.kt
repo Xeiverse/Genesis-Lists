@@ -305,6 +305,7 @@ private fun ListDto.toEntity(json: Json) = ListEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     itemCount = itemCount,
+    checkedItemCount = checkedItemCount,
     isOwner = isOwner,
     ownerName = ownerName,
     previewJson = json.encodeToString(previewItems),
@@ -319,6 +320,7 @@ private fun ListEntity.toDto(json: Json) = ListDto(
         json.decodeFromString<List<ListItemPreviewDto>>(previewJson)
     }.getOrDefault(emptyList()),
     itemCount = itemCount,
+    checkedItemCount = checkedItemCount,
     isOwner = isOwner,
     ownerName = ownerName,
 )

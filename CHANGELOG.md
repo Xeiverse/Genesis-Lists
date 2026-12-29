@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### List cards
+
+- Cards on the lists overview (web and Android) preview up to 8 unticked items. Ticked items are counted at the bottom instead, as "+ N ticked items", and "+N more" counts unticked items only
+- Lists in the API have `checkedItemCount`, and `previewItems` now leaves out ticked items. `itemCount` is still the total
+- Searching lists matches names and previewed items, so it no longer finds ticked items
+- With a server up to 0.5.0, the Android app leaves ticked items out of the preview and counts them in "+N more"
+
+No schema change. Existing databases upgrade in place.
+
 ## 0.5.0
 
 ### Connected apps

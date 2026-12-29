@@ -51,7 +51,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import uk.co.xeiverse.genesislists.data.ListsRepository
@@ -378,24 +377,30 @@ private fun ListCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            list.previewItems.take(8).forEach { preview ->
+            val preview = ListCardUi.preview(list)
+
+            preview.items.forEach { item ->
                 Text(
-                    preview.text,
+                    item.text,
                     style = MaterialTheme.typography.bodySmall,
-                    textDecoration = if (preview.checked) TextDecoration.LineThrough else null,
-                    color = if (preview.checked) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val more = list.itemCount - list.previewItems.size
-            if (more > 0) {
+            if (preview.moreCount > 0) {
                 Text(
-                    "+$more more",
+                    "+${preview.moreCount} more",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (preview.tickedCount > 0) {
+                if (preview.items.isNotEmpty() || preview.moreCount > 0) {
+                    Spacer(Modifier.height(4.dp))
+                }
+                Text(
+                    if (preview.tickedCount == 1) "+ 1 ticked item" else "+ ${preview.tickedCount} ticked items",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

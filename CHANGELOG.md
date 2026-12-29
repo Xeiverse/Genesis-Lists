@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0
+
 ### List cards
 
 - Cards on the lists overview (web and Android) preview up to 8 unticked items. Ticked items are counted at the bottom instead, as "+ N ticked items", and "+N more" counts unticked items only
@@ -13,6 +15,7 @@
 
 - Opening the app while signed in but without a connection shows the cached lists instead of the sign-in screen. The same goes for a server that answers with an error, or not at all within 3 seconds
 - If the server no longer accepts the session, the app returns to sign-in and clears its cached lists
+- The APK is signed with a different key from 0.5.0, so Android refuses to update over it. Uninstall 0.5.0 first, then install 0.6.0 and sign in again. Lists are kept on the server
 
 No schema change. Existing databases upgrade in place.
 

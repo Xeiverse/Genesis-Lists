@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Genesis Lists API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     REST API for Genesis Lists. Session cookie authentication with optional OIDC,
     plus personal access tokens (`Authorization: Bearer`) for list/item APIs.
@@ -23,7 +23,7 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
               example:
                 status: ok
-                version: "0.5.0"
+                version: "0.6.0"
                 schemaVersion: 7
         '503':
           description: Database unavailable
@@ -33,7 +33,7 @@ paths:
                 $ref: '#/components/schemas/HealthErrorResponse'
               example:
                 status: error
-                version: "0.5.0"
+                version: "0.6.0"
 
   /api/auth/registration:
     get:
@@ -1028,7 +1028,7 @@ components:
           enum: [ok]
         version:
           type: string
-          example: "0.5.0"
+          example: "0.6.0"
         schemaVersion:
           type: integer
           minimum: 1

@@ -377,32 +377,30 @@ private fun ListCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            val uncheckedCount = (list.itemCount - list.checkedItemCount).coerceAtLeast(0)
-            val moreUnchecked = (uncheckedCount - list.previewItems.size).coerceAtLeast(0)
-            val checkedCount = list.checkedItemCount
+            val preview = ListCardUi.preview(list)
 
-            list.previewItems.take(8).forEach { preview ->
+            preview.items.forEach { item ->
                 Text(
-                    preview.text,
+                    item.text,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (moreUnchecked > 0) {
+            if (preview.moreCount > 0) {
                 Text(
-                    "+$moreUnchecked more",
+                    "+${preview.moreCount} more",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (checkedCount > 0) {
-                if (list.previewItems.isNotEmpty() || moreUnchecked > 0) {
+            if (preview.tickedCount > 0) {
+                if (preview.items.isNotEmpty() || preview.moreCount > 0) {
                     Spacer(Modifier.height(4.dp))
                 }
                 Text(
-                    if (checkedCount == 1) "+ 1 ticked item" else "+ $checkedCount ticked items",
+                    if (preview.tickedCount == 1) "+ 1 ticked item" else "+ ${preview.tickedCount} ticked items",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

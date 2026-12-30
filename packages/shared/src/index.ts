@@ -215,6 +215,10 @@ export type OidcPublicConfigDto = {
 export type AuthConfigDto = {
   /** Lets another program recognise what it is talking to. */
   app: "genesis-lists";
+  /** Of this installation. Stays the same. */
+  instanceId: string;
+  /** Where a browser opens it, if the operator said so. An origin. */
+  publicUrl?: string;
   /** True when programs can be let in on the `/connect` page. */
   connections: boolean;
   registrationOpen: boolean;

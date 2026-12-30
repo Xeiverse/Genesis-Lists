@@ -66,6 +66,7 @@ See [01-requirements.md](01-requirements.md). Request bodies larger than 16 KiB 
 | Being tricked into letting a program in | The page needs a click, cannot be framed (`frame-ancestors 'none'`, `X-Frame-Options`), names the account and the computer that it goes to, and only goes back to a private IPv4 address. `POST /api/auth/connections` refuses other origins by `Sec-Fetch-Site`. The program's name is its own claim |
 | Code read on the way back over `http` | Useless without the PKCE verifier; works once, for 5 minutes; stored as a hash |
 | Stolen key of a connected app | Hash-at-rest; lists only; ended alone by the program, or together with the connection in Settings or by a password change |
+| Announcing at home | The network learns that Genesis Lists is there, its port and a random id. Nothing else, and never from a public address. The announcer has no data and no secrets. Anyone can announce a false one, so programs show the address before a person signs in |
 | CSRF | SameSite=Lax + same-origin SPA; consider CSRF token if cookie auth expands to cross-site |
 | OIDC CSRF / replay | `state` + PKCE + signed `genesis_oidc_state` cookie bound to the initiating browser (web 302 start; Android HTML interstitial so Custom Tabs persist the cookie); one-time server-side state rows |
 | Android OIDC ticket replay | One-time `oidc_mobile_tickets` row deleted on exchange; short TTL; no session cookie on handoff HTML |

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Found at home
+
+- Genesis Lists says on the home network where it is, so that Genesis finds it without an address ([ADR 0009](docs/adr/0009-found-at-home.md)). A second small container does this. With a Compose file of your own, [add it once](docs/06-self-hosting.md#being-found-at-home)
+- `GET /api/auth/config` also says `instanceId`, and `publicUrl` if `PUBLIC_BASE_URL` is set. Set it if you open Genesis Lists with `https`: Genesis then opens the page to sign in there
+- A warning in the log if `COOKIE_SECURE=true` and `PUBLIC_BASE_URL` is not set
+
+Schema version 8 adds one table. Existing databases upgrade in place. Back up first, as before every upgrade.
+
 ## 0.6.0
 
 ### List cards

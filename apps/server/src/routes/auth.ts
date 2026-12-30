@@ -14,7 +14,7 @@ import {
   type CreatedApiTokenDto,
   type UserDto,
 } from "@genesis-lists/shared";
-import { isUniqueViolation, type Db, type UserRow } from "../db/index.js";
+import { getInstanceId, isUniqueViolation, type Db, type UserRow } from "../db/index.js";
 import {
   OIDC_STATE_TTL_MS,
   OIDC_MOBILE_TICKET_TTL_MS,
@@ -114,6 +114,7 @@ export async function registerAuth(
     sessionSecret: string;
     registrationMode: RegistrationMode;
     oidc?: OidcProvider | null;
+    publicUrl?: string;
   },
 ) {
   const oidc = opts.oidc ?? null;
@@ -406,8 +407,11 @@ export async function registerAuth(
     open: registrationOpen(),
   }));
 
+  const instanceId = getInstanceId(db);
   app.get("/api/auth/config", async () => ({
     app: "genesis-lists" as const,
+    instanceId,
+    ...(opts.publicUrl ? { publicUrl: opts.publicUrl } : {}),
     connections: true,
     registrationOpen: registrationOpen(),
     passwordLoginEnabled: passwordLoginEnabled(),

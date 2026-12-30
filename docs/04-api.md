@@ -35,7 +35,7 @@ Common codes: `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CON
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/auth/config` | No | `{ app: "genesis-lists", connections: true, registrationOpen, passwordLoginEnabled, oidc: { enabled, buttonText, autoLaunch, mobileLogin } }` for the SPA, the Android app and programs. `connections` says that `/connect` exists. Default `buttonText` is `Login with OAuth`. `mobileLogin: true` means Android Custom Tabs ticket handoff is supported |
+| GET | `/api/auth/config` | No | `{ app: "genesis-lists", instanceId, publicUrl?, connections: true, registrationOpen, passwordLoginEnabled, oidc: { enabled, buttonText, autoLaunch, mobileLogin } }` for the SPA, the Android app and programs. `connections` says that `/connect` exists. `instanceId` stays the same for as long as the database does. `publicUrl` is the origin of `PUBLIC_BASE_URL`, and is left out if that is not set. Default `buttonText` is `Login with OAuth`. `mobileLogin: true` means Android Custom Tabs ticket handoff is supported |
 | GET | `/api/auth/registration` | No | `{ "open": true \| false }` — whether new password accounts can be created (also false when password login is disabled) |
 | POST | `/api/auth/register` | No | Create account + session `{ "email", "password", "name"? }`. `403 FORBIDDEN` when registration is closed or password login is disabled; `409 CONFLICT` when the email is already registered |
 | POST | `/api/auth/login` | No | Create session `{ "email", "password" }`. `403 FORBIDDEN` when password login is disabled |

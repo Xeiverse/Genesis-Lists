@@ -63,6 +63,7 @@ export function LoginPage() {
         if (!cancelled) {
           setConfig({
             app: "genesis-lists",
+            instanceId: "",
             connections: true,
             registrationOpen: false,
             passwordLoginEnabled: true,

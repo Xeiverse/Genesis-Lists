@@ -120,6 +120,15 @@ A program that a person let in ([ADR 0008](adr/0008-connections.md)).
 
 `connection_codes` holds codes that were not used yet (hash, user, name, `redirect_uri`, PKCE challenge, expiry). It is not part of the public API model.
 
+### `instance`
+
+One row, made once ([ADR 0009](adr/0009-found-at-home.md)). A restored backup keeps it.
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `only` | integer | PK, always 1 | |
+| `id` | text | NOT NULL | UUID; not secret |
+
 ### `lists`
 
 | Column | Type | Constraints | Notes |
@@ -178,7 +187,7 @@ Sessions live in a `sessions` table (id, user_id, expires_at, created_at) with t
 
 Short-lived OIDC login state (PKCE verifier, nonce, expiry) is stored server-side in `oidc_login_states` and is not part of the public API model.
 
-Applied schema versions are stored in `schema_migrations(version, applied_at)`. See [ADR 0003](adr/0003-sqlite-default.md). That table is not part of the public API. Schema version **2** adds `list_members`. Schema version **3** adds nullable `password_hash`, `email`, `user_identities`, and `oidc_login_states`. Schema version **4** replaces `username` with a unique `email` and adds `name` ([ADR 0006](adr/0006-email-login-identifier.md)). Schema version **5** adds `oidc_login_states.client` and `oidc_mobile_tickets` for Android OIDC ticket exchange ([ADR 0007](adr/0007-android-companion.md)). Schema version **6** adds `api_tokens` for Bearer personal access tokens. Schema version **7** adds `connections`, `connection_keys` and `connection_codes` ([ADR 0008](adr/0008-connections.md)).
+Applied schema versions are stored in `schema_migrations(version, applied_at)`. See [ADR 0003](adr/0003-sqlite-default.md). That table is not part of the public API. Schema version **2** adds `list_members`. Schema version **3** adds nullable `password_hash`, `email`, `user_identities`, and `oidc_login_states`. Schema version **4** replaces `username` with a unique `email` and adds `name` ([ADR 0006](adr/0006-email-login-identifier.md)). Schema version **5** adds `oidc_login_states.client` and `oidc_mobile_tickets` for Android OIDC ticket exchange ([ADR 0007](adr/0007-android-companion.md)). Schema version **6** adds `api_tokens` for Bearer personal access tokens. Schema version **7** adds `connections`, `connection_keys` and `connection_codes` ([ADR 0008](adr/0008-connections.md)). Schema version **8** adds `instance` ([ADR 0009](adr/0009-found-at-home.md)).
 
 ### Schema version 4 is destructive
 

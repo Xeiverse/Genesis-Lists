@@ -21,10 +21,13 @@
     "@genesis-lists/shared": "workspace:*",
     "argon2": "^0.41.1",
     "fastify": "^5.2.0",
+    "multicast-dns": "^7.2.5",
     "openid-client": "^6.8.8",
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@types/dns-packet": "^5.6.5",
+    "@types/multicast-dns": "^7.2.4",
     "@types/node": "^22.10.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"

@@ -4,7 +4,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { createDb, dbIsReady, getSchemaVersion, SCHEMA_VERSION } from "./db/index.js";
+import {
+  createDb,
+  dbIsReady,
+  getInstanceId,
+  getSchemaVersion,
+  SCHEMA_VERSION,
+} from "./db/index.js";
 
 function tempDbPath(name: string) {
   return path.join(os.tmpdir(), `genesis-${name}-${Date.now()}-${Math.random().toString(16).slice(2)}.db`);
@@ -115,6 +121,21 @@ describe("schema migrations", () => {
     assert.equal(dbIsReady(db), true);
     db.close();
     assert.equal(dbIsReady(db), false);
+  });
+
+  it("gives a database from before version 8 an id, and keeps it", () => {
+    const dbPath = tempDbPath("instance");
+    paths.push(dbPath);
+    const before = createDb(dbPath);
+    before.exec("DROP TABLE instance; DELETE FROM schema_migrations WHERE version = 8;");
+    before.close();
+    const upgraded = createDb(dbPath);
+    const id = getInstanceId(upgraded);
+    assert.match(id, /^[0-9a-f-]{36}$/);
+    upgraded.close();
+    const again = createDb(dbPath);
+    assert.equal(getInstanceId(again), id);
+    again.close();
   });
 
   it("migrates a pre-migration database to the current schema without losing users", () => {

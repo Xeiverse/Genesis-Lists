@@ -48,5 +48,25 @@ services:
       retries: 3
       start_period: 15s
 
+  # Says on the home network where Genesis Lists is, so that Genesis finds it
+  # (docs/adr/0009-found-at-home.md). It has no data and no secrets. Leave it out if
+  # nothing should find it.
+  announce:
+    image: ghcr.io/xeiverse/genesis-lists:${GENESIS_LISTS_VERSION:-0.6.0}
+    build: .
+    pull_policy: missing
+    command: ["node", "server/dist/announce.js"]
+    # An announcement from a network of Docker's own never reaches the home.
+    network_mode: host
+    environment:
+      # The port on this computer, as in `ports` above.
+      ANNOUNCE_PORT: ${ANNOUNCE_PORT:-3000}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
 volumes:
   genesis-data:

@@ -23,6 +23,7 @@ flowchart TB
 | **Web (React + Vite + MUI)** | Auth screens, lists home, list detail; Material Design 3 |
 | **API (Fastify)** | REST under `/api`; session auth; optional OIDC start/callback; ownership and membership checks |
 | **SQLite** | Persistent storage on a mounted volume |
+| **Announcer (optional)** | Second container from the same image. Says on the home network where the server is ([ADR 0009](adr/0009-found-at-home.md)). No data, no secrets |
 | **OIDC IdP (optional)** | Authentik or compatible provider; Authorization Code + PKCE |
 | **Static hosting** | Production server serves built SPA assets (including the application icon and web manifest) and API together |
 

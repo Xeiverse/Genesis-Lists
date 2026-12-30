@@ -2,7 +2,12 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { buildApp } from "./app.js";
 import { createOidcProvider, resolveOidcSettingsFromEnv } from "./oidc.js";
-import { envFlag, resolveRegistrationMode, resolveSessionSecret } from "./util.js";
+import {
+  envFlag,
+  resolvePublicUrl,
+  resolveRegistrationMode,
+  resolveSessionSecret,
+} from "./util.js";
 
 function readAppVersion() {
   const fromEnv = process.env.APP_VERSION?.trim();
@@ -34,6 +39,11 @@ if (registrationMode === "open") {
   );
 }
 
+const publicUrl = resolvePublicUrl({
+  publicBaseUrl: process.env.PUBLIC_BASE_URL,
+  cookieSecure,
+});
+
 const oidcSettings = resolveOidcSettingsFromEnv(process.env);
 let oidc = null;
 if (oidcSettings.enabled) {
@@ -57,6 +67,7 @@ const app = await buildApp({
   cookieSecure,
   registrationMode,
   version: readAppVersion(),
+  publicUrl,
   staticDir: process.env.NODE_ENV === "production" ? staticDir : undefined,
   oidc,
   directoryShowEmails: envFlag(process.env.DIRECTORY_SHOW_EMAILS, true),

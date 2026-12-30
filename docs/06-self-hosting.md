@@ -33,7 +33,7 @@ Open http://localhost:3000 and create an account. Local Compose leaves `COOKIE_S
 
 **In a network that you share with strangers**, start only the app: `docker compose up -d --build app`. Otherwise the service `announce` tells everyone there that Genesis Lists is here, and with the defaults anyone who can reach port 3000 can create an account and see the names and email addresses of the others.
 
-Until a release image is on GHCR, `--build` is required. After `v0.6.0` is published, `docker compose pull` uses `ghcr.io/xeiverse/genesis-lists`.
+Until a release image is on GHCR, `--build` is required. After `v0.7.0` is published, `docker compose pull` uses `ghcr.io/xeiverse/genesis-lists`.
 
 ## 2. Production
 
@@ -158,7 +158,7 @@ It says `Announcing Genesis Lists at home: http://192.168.1.20:3000`, or why not
 | `DIRECTORY_SHOW_EMAILS` | No | `true` | Whether `GET /api/users` returns each account's email address. Display names are not unique, so with this off two people sharing a name are indistinguishable in the share picker. Either way every account stays in the directory, because sharing needs it |
 | `STATIC_DIR` | No | `/app/web` in the Docker image | Directory of the built SPA |
 | `APP_VERSION` | No | Server package version | Reported by `/api/health`. Set from the image tag in Compose (`GENESIS_LISTS_VERSION`) |
-| `GENESIS_LISTS_VERSION` | No | `0.6.0` | Compose-only. Image tag to pull, and the `APP_VERSION` passed into the container |
+| `GENESIS_LISTS_VERSION` | No | `0.7.0` | Compose-only. Image tag to pull, and the `APP_VERSION` passed into the container |
 | `PUBLIC_BASE_URL` | When OIDC enabled (unless `OIDC_REDIRECT_URI` set) | — | Canonical public origin, e.g. `https://lists.example.com` (no trailing path). Used to build the OIDC redirect URI, and where Genesis opens the page to sign in. Set it whenever `COOKIE_SECURE=true` |
 | `ANNOUNCE_PORT` | No | `3000` | Only for the service `announce`: the port of Genesis Lists on this computer |
 | `OIDC_ENABLED` | No | `false` | Enable OpenID Connect login |
@@ -265,10 +265,10 @@ docker compose up -d
 
 ### Upgrade
 
-Image tags such as `0.6.0` are immutable. Pin `GENESIS_LISTS_VERSION` in `.env`. Do not follow `latest` for an install you need to roll back.
+Image tags such as `0.7.0` are immutable. Pin `GENESIS_LISTS_VERSION` in `.env`. Do not follow `latest` for an install you need to roll back.
 
 1. Back up (above).
-2. Set `GENESIS_LISTS_VERSION` to the new tag (for example `0.6.0`).
+2. Set `GENESIS_LISTS_VERSION` to the new tag (for example `0.7.0`).
 3. Pull and recreate, keeping the same volume:
 
 ```bash

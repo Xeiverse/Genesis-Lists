@@ -2,7 +2,13 @@
  * Announces Genesis Lists at home (ADR 0009). A program of its own, because it needs the
  * network of the host, and Genesis Lists itself does not.
  */
-import { Announcer, homeAddresses, whoAnswers, type HomeAddress } from "./announcement.js";
+import {
+  Announcer,
+  findOriginal,
+  homeAddresses,
+  whoAnswers,
+  type HomeAddress,
+} from "./announcement.js";
 import { resolvePort } from "./util.js";
 
 const LOOK_AGAIN_MS = 30_000;
@@ -13,6 +19,11 @@ const MANY_MISSES = 4;
 
 const port = resolvePort(process.env.ANNOUNCE_PORT);
 const announcers = new Map<string, Announcer>();
+/**
+ * Where the original of a copy is, by id. Kept until this program restarts: otherwise the
+ * copy would take its place whenever the original is away for a moment.
+ */
+const originals = new Map<string, string>();
 let said = "";
 let misses = 0;
 let isStopping = false;
@@ -31,8 +42,20 @@ async function look() {
   const now = new Map<string, { home: HomeAddress; id: string }>(
     found.flatMap(({ home, id }) => (id ? [[`${home.address} ${id}`, { home, id }] as const] : [])),
   );
+  await Promise.all(
+    [...now].map(async ([key, { home, id }]) => {
+      if (announcers.has(key) || originals.has(id)) return;
+      const original = await findOriginal({ id, port, address: home.address }, home);
+      if (original) originals.set(id, `http://${original.address}:${original.port}`);
+    }),
+  );
+  if (isStopping) return;
+  const copyOf = [...now.values()].map(({ id }) => originals.get(id)).find(Boolean);
+  for (const [key, { id }] of now) {
+    if (originals.has(id)) now.delete(key);
+  }
   for (const [key, announcer] of announcers) {
-    if (now.has(key)) continue;
+    if (now.has(key) && !announcer.hasLostItsCard()) continue;
     announcers.delete(key);
     await announcer.stop();
   }
@@ -45,10 +68,15 @@ async function look() {
     };
     announcers.set(key, new Announcer(what, home, onError));
   }
-  misses = now.size > 0 ? 0 : misses + 1;
+  misses = now.size > 0 || copyOf ? 0 : misses + 1;
   if (now.size > 0) {
     const all = [...now.values()].map(({ home }) => `http://${home.address}:${port}`);
     log(`Announcing Genesis Lists at home: ${all.join(", ")}`);
+  } else if (copyOf) {
+    log(
+      `This is a copy of the Genesis Lists at ${copyOf}, so it is not announced. ` +
+        "If the other one is gone for good, restart this service.",
+    );
   } else if (homes.length === 0) {
     log("This computer has no address at home, so there is nothing to announce.");
   } else if (misses >= MANY_MISSES) {

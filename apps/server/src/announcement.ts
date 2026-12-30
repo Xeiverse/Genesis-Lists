@@ -1,4 +1,5 @@
 /** Says on the home network where Genesis Lists is, with mDNS (ADR 0009). */
+import { createSocket, type Socket } from "node:dgram";
 import os from "node:os";
 import makeMdns, { type MulticastDNS } from "multicast-dns";
 import type { Answer, Packet } from "dns-packet";
@@ -10,10 +11,16 @@ const TTL_SECONDS = 120;
 /** A program that does not keep listening gets answers for less long (RFC 6762, 6.7). */
 const SHORT_TTL_SECONDS = 10;
 const MDNS_PORT = 5353;
+const MDNS_GROUP = "224.0.0.251";
 const CHECK_TIMEOUT_MS = 3000;
-/** Networks of containers, virtual machines and VPNs. Nobody at home is there. */
+/** How long others have to say that they announce the same one. */
+const OTHERS_MS = 1500;
+/**
+ * Networks of containers, virtual machines and VPNs. Nobody at home is there. Docker's own
+ * have a number in their name: `br-lan` is somebody's home.
+ */
 const NOT_AT_HOME =
-  /^(docker|br-|veth|cni|flannel|cali|podman|lxc|lxd|virbr|vnet|vmnet|vboxnet|tun|tap|wg|tailscale|zt)/i;
+  /^(docker|br-[0-9a-f]{12}$|veth|cni|flannel|cali|podman|lxc|lxd|virbr|vnet|vmnet|vboxnet|tun|tap|wg|tailscale|zt)/i;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** An address of this computer at home, with its network. */
@@ -122,29 +129,102 @@ export function answer(
   return { answers: [...answers], additionals: more };
 }
 
+/** Where a response says that this same Genesis Lists is, other than here. */
+export function elsewhere(
+  what: Announced,
+  response: { answers?: Answer[]; additionals?: Answer[] },
+  own: string[],
+): { address: string; port: number }[] {
+  const all = [...(response.answers ?? []), ...(response.additionals ?? [])];
+  const [service, , host] = records(what, TTL_SECONDS).others;
+  const isOf = (one: Answer, other: Answer) => one.name.toLowerCase() === other.name.toLowerCase();
+  // One with `ttl` 0 is a goodbye.
+  const ports = all.flatMap((one) =>
+    one.type === "SRV" && one.ttl !== 0 && isOf(one, service) ? [one.data.port] : [],
+  );
+  const addresses = all.flatMap((one) =>
+    one.type === "A" && one.ttl !== 0 && isOf(one, host) ? [one.data] : [],
+  );
+  return addresses
+    .flatMap((address) => ports.map((port) => ({ address, port: port ?? 0 })))
+    .filter(({ address, port }) => !own.includes(address) || port !== what.port);
+}
+
+/**
+ * Where the same Genesis Lists is announced already, so that this one is a copy of its
+ * database. It must really answer there: an announcement can be old, or somebody's joke.
+ */
+export async function findOriginal(
+  what: Announced,
+  home: HomeAddress,
+  mdns: MulticastDNS = makeMdns({ interface: home.address, bind: "0.0.0.0" }),
+  waitMs = OTHERS_MS,
+): Promise<{ address: string; port: number } | undefined> {
+  const own = Object.values(os.networkInterfaces()).flatMap((all) =>
+    (all ?? []).map((one) => one.address),
+  );
+  const heard = new Map<string, { address: string; port: number }>();
+  const ask = () => mdns.query({ questions: [{ name: SERVICE_TYPE, type: "PTR" }] });
+  // Without a socket nobody is heard. The Announcer then says what is wrong.
+  mdns.on("error", () => {});
+  mdns.on("warning", () => {});
+  mdns.on("response", (response) => {
+    for (const one of elsewhere(what, response, own)) heard.set(`${one.address}:${one.port}`, one);
+  });
+  ask();
+  // The first can get lost.
+  const again = setTimeout(ask, waitMs / 2);
+  await new Promise((done) => setTimeout(done, waitMs));
+  clearTimeout(again);
+  await new Promise<void>((done) => mdns.destroy(() => done()));
+  const found = await Promise.all(
+    [...heard.values()].map(async (one) =>
+      (await whoAnswers(one.address, one.port)) === what.id ? one : undefined,
+    ),
+  );
+  return found.find((one) => one !== undefined);
+}
+
 /** Announces one address until it is stopped. */
 export class Announcer {
   private readonly mdns: MulticastDNS;
   private again: NodeJS.Timeout | undefined;
+  private isReady = false;
 
   constructor(
     readonly what: Announced,
     private readonly home: HomeAddress,
     onError: (error: Error) => void,
+    private readonly socket: Socket = createSocket({ type: "udp4", reuseAddr: true }),
     mdns?: MulticastDNS,
   ) {
     // Bound to all, because one that is bound to its own address hears no questions.
-    this.mdns = mdns ?? makeMdns({ interface: home.address, bind: "0.0.0.0" });
+    this.mdns = mdns ?? makeMdns({ interface: home.address, bind: "0.0.0.0", socket });
     this.mdns.on("error", onError);
     this.mdns.on("warning", () => {
       // Somebody sent something that is not DNS, or the network card is gone.
     });
     this.mdns.on("query", (query, from) => this.reply(query, from));
     this.mdns.on("ready", () => {
+      this.isReady = true;
       this.say();
       // The first can get lost.
       this.again = setTimeout(() => this.say(), 1000);
     });
+  }
+
+  /**
+   * Whether its address is now on another network card, or on the same one that was gone.
+   * Then it hears and says nothing any more. Joining again only works on such a card.
+   */
+  hasLostItsCard(): boolean {
+    if (!this.isReady) return false;
+    try {
+      this.socket.addMembership(MDNS_GROUP, this.home.address);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private say() {

@@ -31,6 +31,8 @@ docker compose up -d --build
 
 Open http://localhost:3000 and create an account. Local Compose leaves `COOKIE_SECURE=false` (plain HTTP) and `ALLOW_REGISTRATION=true` (anyone who can open the URL can register). That is fine on your machine. Do not publish port 3000 to the internet with those defaults.
 
+**In a network that you share with strangers**, start only the app: `docker compose up -d --build app`. Otherwise the service `announce` tells everyone there that Genesis Lists is here, and with the defaults anyone who can reach port 3000 can create an account and see the names and email addresses of the others.
+
 Until a release image is on GHCR, `--build` is required. After `v0.6.0` is published, `docker compose pull` uses `ghcr.io/xeiverse/genesis-lists`.
 
 ## 2. Production
@@ -112,7 +114,7 @@ If the instance is reachable from the public internet, rate-limit `POST /api/aut
 
 ## Being found at home
 
-[Genesis](https://github.com/Xeiverse/Genesis-v5) finds Genesis Lists at home by itself, if the service `announce` runs beside it. The Compose file of this repository has it. In a Compose file of your own, add it once:
+[Genesis](https://github.com/Xeiverse/Genesis-v5) finds Genesis Lists at home by itself, if the service `announce` runs beside it. The Compose file of this repository has it. It needs version 0.7.0 or later. In a Compose file of your own, add it once:
 
 ```yaml
   announce:
@@ -132,6 +134,7 @@ If the instance is reachable from the public internet, rate-limit `POST /api/aut
 - **The port must be open at home.** The app needs a `ports` entry such as `"3000:3000"`. `"127.0.0.1:3000:3000"` is only for this computer. If the first number is another one, `ANNOUNCE_PORT` is that number. Do not forward the port in your router.
 - **If you open Genesis Lists with `https`, set `PUBLIC_BASE_URL`** to that address. Genesis then works with the lists at home, and opens the page to sign in at your address. That also works if a proxy with a sign-in of its own is in front of it.
 - **A firewall** on this computer must let in UDP port 5353, and the port of the app, from your home network.
+- **A copy of your database** on another computer, such as a restored backup to try an upgrade, is not announced while the original is: the log then says where the original is. Still leave `announce` out there (`docker compose up -d app`), because Genesis may take the copy for the original if that one is not running when the copy starts.
 - **Docker Desktop** on Windows and macOS cannot announce anything to the home. Type the address in Genesis there.
 
 See whether it works:
@@ -281,6 +284,8 @@ From source, use `docker compose up -d --build` instead of `pull`.
 ### Rollback
 
 Set `GENESIS_LISTS_VERSION` back to the previous tag, `docker compose pull && docker compose up -d`. Do not roll back the image after a migration you have not tested; backup first so you can restore the file as well.
+
+Versions before 0.7.0 have no `announce`. With the Compose file of this repository it then only says so in its log. In a Compose file of your own, take it out before you go back.
 
 Changing `SESSION_SECRET` invalidates every signed cookie. Everyone must log in again. The database itself is unchanged.
 

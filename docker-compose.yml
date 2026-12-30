@@ -49,13 +49,22 @@ services:
       start_period: 15s
 
   # Says on the home network where Genesis Lists is, so that Genesis finds it
-  # (docs/adr/0009-found-at-home.md). It has no data and no secrets. Leave it out if
-  # nothing should find it.
+  # (docs/adr/0009-found-at-home.md). It has no data and no secrets. If nothing should
+  # find it, start only the app: `docker compose up -d app`.
   announce:
     image: ghcr.io/xeiverse/genesis-lists:${GENESIS_LISTS_VERSION:-0.6.0}
     build: .
     pull_policy: missing
-    command: ["node", "server/dist/announce.js"]
+    # An image before 0.7.0 cannot announce. Then it waits, instead of failing forever.
+    command:
+      - sh
+      - -c
+      - |
+        [ -f server/dist/announce.js ] && exec node server/dist/announce.js
+        echo "This version of Genesis Lists cannot be found at home. That needs 0.7.0 or later."
+        exec sleep infinity
+    # So that `sleep` ends at once when it is stopped.
+    init: true
     # An announcement from a network of Docker's own never reaches the home.
     network_mode: host
     environment:

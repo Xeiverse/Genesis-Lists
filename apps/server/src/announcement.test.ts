@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import assert from "node:assert/strict";
 import http from "node:http";
+import type { Socket } from "node:dgram";
 import type { AddressInfo } from "node:net";
 import type { NetworkInterfaceInfo } from "node:os";
 import { describe, it } from "node:test";
@@ -9,6 +10,8 @@ import {
   announcement,
   Announcer,
   answer,
+  elsewhere,
+  findOriginal,
   homeAddresses,
   isNear,
   SERVICE_TYPE,
@@ -32,7 +35,8 @@ describe("homeAddresses", () => {
       eth0: card("192.168.1.20"),
       br0: card("10.0.0.5"),
       docker0: card("172.17.0.1"),
-      "br-1a2b3c": card("172.18.0.1"),
+      "br-1a2b3c4d5e6f": card("172.18.0.1"),
+      "br-lan": card("192.168.2.1"),
       wg0: card("10.8.0.2"),
       ppp0: card("10.9.0.2", { netmask: "255.255.255.255" }),
       eth1: card("203.0.113.7"),
@@ -40,7 +44,7 @@ describe("homeAddresses", () => {
     });
     assert.deepEqual(
       found.map((one) => one.address),
-      ["192.168.1.20", "10.0.0.5"],
+      ["192.168.1.20", "10.0.0.5", "192.168.2.1"],
     );
   });
 
@@ -94,6 +98,7 @@ describe("announcement", () => {
 class FakeMdns extends EventEmitter {
   sent: { what: Record<string, unknown>; to?: { address: string; port: number } }[] = [];
   isGone = false;
+  asked = 0;
 
   respond(what: Record<string, unknown>, to?: unknown, done?: () => void) {
     if (typeof to === "function") {
@@ -105,16 +110,42 @@ class FakeMdns extends EventEmitter {
     done?.();
   }
 
+  query() {
+    this.asked += 1;
+  }
+
   destroy(done: () => void) {
     this.isGone = true;
     done();
   }
 }
 
+/** A card that it has joined already refuses to be joined again. */
+function newAnnouncer(mdns: FakeMdns, card = { isNew: false }) {
+  const addMembership = () => {
+    if (!card.isNew) throw new Error("addMembership EADDRINUSE");
+  };
+  const socket = { addMembership } as unknown as Socket;
+  return new Announcer(WHAT, HOME, assert.fail, socket, mdns as unknown as MulticastDNS);
+}
+
 describe("Announcer", () => {
+  it("notices that its network card was gone", async () => {
+    const card = { isNew: true };
+    const mdns = new FakeMdns();
+    const announcer = newAnnouncer(mdns, card);
+    assert.equal(announcer.hasLostItsCard(), false, "not before it is ready");
+    card.isNew = false;
+    mdns.emit("ready");
+    assert.equal(announcer.hasLostItsCard(), false);
+    card.isNew = true;
+    assert.equal(announcer.hasLostItsCard(), true);
+    await announcer.stop();
+  });
+
   it("announces, answers neighbours, and says goodbye", async () => {
     const mdns = new FakeMdns();
-    const announcer = new Announcer(WHAT, HOME, assert.fail, mdns as unknown as MulticastDNS);
+    const announcer = newAnnouncer(mdns);
     mdns.emit("ready");
     assert.deepEqual(mdns.sent.splice(0), [{ what: { answers: announcement(WHAT) }, to: undefined }]);
 
@@ -165,5 +196,51 @@ describe("whoAnswers", () => {
     assert.equal(await ask(), undefined);
     await new Promise((done) => server.close(done));
     assert.equal(await ask(), undefined);
+  });
+});
+
+describe("a copy of the same database", () => {
+  const own = ["127.0.0.1", "192.168.1.20", "192.168.1.21"];
+  const said = (more: Partial<typeof WHAT>, ttl?: number) => ({
+    answers: announcement({ ...WHAT, ...more }, ttl),
+  });
+
+  it("knows its original from itself and from others", () => {
+    assert.deepEqual(elsewhere(WHAT, said({ address: "192.168.1.50", port: 3001 }), own), [
+      { address: "192.168.1.50", port: 3001 },
+    ]);
+    // On the same computer.
+    assert.deepEqual(elsewhere(WHAT, said({ port: 3100 }), own), [
+      { address: "192.168.1.20", port: 3100 },
+    ]);
+    assert.deepEqual(elsewhere(WHAT, said({ address: "192.168.1.21" }), own), []);
+    assert.deepEqual(elsewhere(WHAT, said({ address: "192.168.1.50" }, 0), own), []);
+    const id = "aaaaaaaa-2b7e-4a53-9a55-0d5c8f0c7a11";
+    assert.deepEqual(elsewhere(WHAT, said({ id, address: "192.168.1.50" }), own), []);
+    assert.deepEqual(elsewhere(WHAT, {}, own), []);
+  });
+
+  it("only counts an original that answers", async () => {
+    let id = ID;
+    const server = http.createServer((_request, response) => {
+      response.end(JSON.stringify({ app: "genesis-lists", instanceId: id }));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    const look = async () => {
+      const mdns = new FakeMdns();
+      const found = findOriginal(WHAT, HOME, mdns as unknown as MulticastDNS, 20);
+      mdns.emit("response", said({ address: "127.0.0.1", port }));
+      const original = await found;
+      assert.equal(mdns.isGone, true);
+      assert.equal(mdns.asked, 2);
+      return original;
+    };
+    assert.deepEqual(await look(), { address: "127.0.0.1", port });
+    // The first eight characters are the same, so its name is too.
+    id = "3f0c1c5e-0000-4000-8000-000000000000";
+    assert.equal(await look(), undefined);
+    await new Promise((done) => server.close(done));
+    assert.equal(await look(), undefined);
   });
 });

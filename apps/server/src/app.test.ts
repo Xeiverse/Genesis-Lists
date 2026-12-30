@@ -81,14 +81,16 @@ describe("Genesis Lists API contract", async () => {
     assert.deepEqual(res.json(), {
       status: "ok",
       version: "1.0.0",
-      schemaVersion: 7,
+      schemaVersion: 8,
     });
   });
 
   await it("GET /api/auth/config defaults", async () => {
     const res = await app.inject({ method: "GET", url: "/api/auth/config" });
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(res.json(), {
+    const { instanceId, ...config } = res.json();
+    assert.match(instanceId, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(config, {
       app: "genesis-lists",
       connections: true,
       registrationOpen: true,
@@ -100,6 +102,31 @@ describe("Genesis Lists API contract", async () => {
         mobileLogin: true,
       },
     });
+  });
+
+  await it("GET /api/auth/config says who it is and where to sign in", async () => {
+    const databasePath = path.join(os.tmpdir(), `genesis-instance-${Date.now()}.db`);
+    const ask = async (publicUrl?: string) => {
+      const one = await buildApp({
+        databasePath,
+        sessionSecret: "test-secret",
+        cookieSecure: false,
+        publicUrl,
+      });
+      const res = await one.inject({ method: "GET", url: "/api/auth/config" });
+      await one.close();
+      return res.json();
+    };
+    const first = await ask();
+    assert.equal("publicUrl" in first, false);
+    const second = await ask("https://lists.example.com");
+    assert.equal(second.publicUrl, "https://lists.example.com");
+    assert.equal(second.instanceId, first.instanceId);
+    const other = await app.inject({ method: "GET", url: "/api/auth/config" });
+    assert.notEqual(other.json().instanceId, first.instanceId);
+    for (const suffix of ["", "-wal", "-shm"]) {
+      fs.rmSync(databasePath + suffix, { force: true });
+    }
   });
 
   await it("OIDC start is 404 when disabled", async () => {
@@ -1018,7 +1045,9 @@ describe("OIDC auth", async () => {
       async (app) => {
         const config = await app.inject({ method: "GET", url: "/api/auth/config" });
         assert.equal(config.statusCode, 200);
-        assert.deepEqual(config.json(), {
+        const { instanceId, ...rest } = config.json();
+        assert.equal(typeof instanceId, "string");
+        assert.deepEqual(rest, {
           app: "genesis-lists",
           connections: true,
           registrationOpen: false,

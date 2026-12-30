@@ -39,6 +39,36 @@ export function envFlag(raw: string | undefined, defaultValue: boolean): boolean
   return raw.trim().toLowerCase() === "true";
 }
 
+/** Where a browser opens Genesis Lists, as an origin. `undefined` if it is not set. */
+export function resolvePublicUrl(opts: {
+  publicBaseUrl: string | undefined;
+  cookieSecure: boolean;
+}): string | undefined {
+  const raw = opts.publicBaseUrl?.trim();
+  if (!raw) {
+    if (opts.cookieSecure) {
+      console.warn(
+        "Warning: COOKIE_SECURE=true, but PUBLIC_BASE_URL is not set. Programs at home, such as Genesis, then do not know where people can sign in. Set it to your https address.",
+      );
+    }
+    return undefined;
+  }
+  const url = URL.canParse(raw) ? new URL(raw) : undefined;
+  if (url?.protocol !== "https:" && url?.protocol !== "http:") {
+    console.warn("Warning: PUBLIC_BASE_URL is not a web address, such as https://lists.example.com.");
+    return undefined;
+  }
+  return url.origin;
+}
+
+export function resolvePort(raw: string | undefined): number {
+  const port = Number(raw?.trim() || 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("ANNOUNCE_PORT must be a port, such as 3000.");
+  }
+  return port;
+}
+
 export type RegistrationMode = "open" | "closed" | "bootstrap";
 
 /** Empty and `bootstrap` match an unset env var (first account, then closed). */

@@ -24,7 +24,7 @@ paths:
               example:
                 status: ok
                 version: "0.6.0"
-                schemaVersion: 7
+                schemaVersion: 8
         '503':
           description: Database unavailable
           content:
@@ -67,6 +67,8 @@ paths:
                 $ref: '#/components/schemas/AuthConfig'
               example:
                 app: genesis-lists
+                instanceId: 3f0c1c5e-2b7e-4a53-9a55-0d5c8f0c7a11
+                publicUrl: https://lists.example.com
                 connections: true
                 registrationOpen: true
                 passwordLoginEnabled: true
@@ -1053,12 +1055,20 @@ components:
 
     AuthConfig:
       type: object
-      required: [app, connections, registrationOpen, passwordLoginEnabled, oidc]
+      required: [app, instanceId, connections, registrationOpen, passwordLoginEnabled, oidc]
       properties:
         app:
           type: string
           enum: [genesis-lists]
           description: So that another program knows what it found
+        instanceId:
+          type: string
+          format: uuid
+          description: Stays the same for as long as the database does. Also in the announcement at home. Not secret
+        publicUrl:
+          type: string
+          format: uri
+          description: Where a browser opens Genesis Lists, if the operator set `PUBLIC_BASE_URL`. An origin, without a path
         connections:
           type: boolean
           description: Whether other programs can be let in at `/connect`

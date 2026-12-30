@@ -71,6 +71,8 @@ For [Genesis](https://github.com/Xeiverse/Genesis-v5) and other programs at home
 | REQ-CONN-03 | As a user, my lists are not sent out of my home by this page | It only goes back to `http://<private IPv4 address>/back`. Anything else shows an error with no button to go on |
 | REQ-CONN-04 | As a program, I can give each of my devices a key of its own | The connection's key makes and deletes named keys. Those cannot make others. All of them can read and create lists and work with items. Everything else is `403 FORBIDDEN` |
 | REQ-CONN-05 | As a user, I can end it | Settings shows each connected app with the names of its keys. Ending it, by me or by the program itself, ends all of its keys at once. So does changing my password |
+| REQ-CONN-06 | As a user, I do not have to type where Genesis Lists is | A program at home hears it as `_genesis-lists._tcp.local.`, with its port and an id that stays the same. Only addresses at home are announced, and only while Genesis Lists answers there. A copy of the database is not announced beside its original. See [ADR 0009](adr/0009-found-at-home.md) |
+| REQ-CONN-07 | As a user, I sign in where that works | If `PUBLIC_BASE_URL` is set, `GET /api/auth/config` says so as `publicUrl`. A program that found Genesis Lists at home can open `/connect` there |
 
 ### Client & ops
 

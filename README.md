@@ -73,7 +73,7 @@ Local HTTP (from this repository):
 docker compose up -d --build
 ```
 
-Open http://localhost:3000. That path leaves registration open and cookies usable on HTTP. It is not a public deploy.
+Open http://localhost:3000. That path leaves registration open and cookies usable on HTTP. It is not a public deploy. It is also announced on your home network, so that Genesis finds it. In a network that you share with strangers, start only the app: `docker compose up -d --build app`.
 
 For a server, follow [Self-hosting](docs/06-self-hosting.md): generate `SESSION_SECRET`, set `COOKIE_SECURE=true`, keep registration in bootstrap mode, and put HTTPS in front. Pin `GENESIS_LISTS_VERSION=0.6.0` and `docker compose pull`, or rebuild from git with `docker compose up -d --build`.
 

@@ -8,3 +8,5 @@ Maps to `REQ-CONN-*` in [01-requirements.md](../01-requirements.md). Automated i
 - [x] **REQ-CONN-03** Only `http://<private IPv4 address>/back` is accepted — *unit test*
 - [x] **REQ-CONN-04** Keys work with lists only, and only the connection's own key makes others — *API test*
 - [ ] **REQ-CONN-05** Ending it in Settings, by the program and by a password change — *API test; Settings by hand*
+- [ ] **REQ-CONN-06** Another computer at home hears it, and no longer hears it once it stops — *what is announced: unit test*
+- [ ] **REQ-CONN-07** A program that found it at home signs in at the public address — *the answer: API test*

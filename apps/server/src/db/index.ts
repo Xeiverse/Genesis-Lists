@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
@@ -75,7 +76,7 @@ export type ApiTokenRow = {
 
 export type Db = DatabaseSync;
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export function createDb(databasePath: string): Db {
   const dir = path.dirname(databasePath);
@@ -88,6 +89,11 @@ export function createDb(databasePath: string): Db {
   pruneExpiredSessions(db);
   pruneExpiredOidcStates(db);
   return db;
+}
+
+export function getInstanceId(db: Db): string {
+  const row = db.prepare(`SELECT id FROM instance`).get() as { id: string };
+  return row.id;
 }
 
 export function getSchemaVersion(db: Db): number {
@@ -167,6 +173,12 @@ function migrate(db: Db) {
     applyMigration7(db);
     db.prepare(
       `INSERT INTO schema_migrations (version, applied_at) VALUES (7, ?)`,
+    ).run(new Date().toISOString());
+  }
+  if (getSchemaVersion(db) < 8) {
+    applyMigration8(db);
+    db.prepare(
+      `INSERT INTO schema_migrations (version, applied_at) VALUES (8, ?)`,
     ).run(new Date().toISOString());
   }
 }
@@ -467,6 +479,17 @@ function applyMigration7(db: Db) {
     CREATE INDEX IF NOT EXISTS idx_connection_keys_connection
       ON connection_keys(connection_id);
   `);
+}
+
+/** An id of this installation, so that a program recognises it anywhere (ADR 0009). */
+function applyMigration8(db: Db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS instance (
+      only INTEGER PRIMARY KEY NOT NULL CHECK (only = 1),
+      id TEXT NOT NULL
+    );
+  `);
+  db.prepare(`INSERT OR IGNORE INTO instance (only, id) VALUES (1, ?)`).run(randomUUID());
 }
 
 function pruneExpiredSessions(db: Db) {

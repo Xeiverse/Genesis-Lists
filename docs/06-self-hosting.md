@@ -31,6 +31,8 @@ docker compose up -d --build
 
 Open http://localhost:3000 and create an account. Local Compose leaves `COOKIE_SECURE=false` (plain HTTP) and `ALLOW_REGISTRATION=true` (anyone who can open the URL can register). That is fine on your machine. Do not publish port 3000 to the internet with those defaults.
 
+**In a network that you share with strangers**, start only the app: `docker compose up -d --build app`. Otherwise the service `announce` tells everyone there that Genesis Lists is here, and with the defaults anyone who can reach port 3000 can create an account and see the names and email addresses of the others.
+
 Until a release image is on GHCR, `--build` is required. After `v0.6.0` is published, `docker compose pull` uses `ghcr.io/xeiverse/genesis-lists`.
 
 ## 2. Production
@@ -110,6 +112,39 @@ volumes:
 
 If the instance is reachable from the public internet, rate-limit `POST /api/auth/login` and `POST /api/auth/register` at the proxy. The app does not ship a distributed rate limiter.
 
+## Being found at home
+
+[Genesis](https://github.com/Xeiverse/Genesis-v5) finds Genesis Lists at home by itself, if the service `announce` runs beside it. The Compose file of this repository has it. It needs version 0.7.0 or later. In a Compose file of your own, add it once:
+
+```yaml
+  announce:
+    image: ghcr.io/xeiverse/genesis-lists:${GENESIS_LISTS_VERSION}
+    command: ["node", "server/dist/announce.js"]
+    network_mode: host
+    environment:
+      ANNOUNCE_PORT: 3000
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+```
+
+- **The port must be open at home.** The app needs a `ports` entry such as `"3000:3000"`. `"127.0.0.1:3000:3000"` is only for this computer. If the first number is another one, `ANNOUNCE_PORT` is that number. Do not forward the port in your router.
+- **If you open Genesis Lists with `https`, set `PUBLIC_BASE_URL`** to that address. Genesis then works with the lists at home, and opens the page to sign in at your address. That also works if a proxy with a sign-in of its own is in front of it.
+- **A firewall** on this computer must let in UDP port 5353, and the port of the app, from your home network.
+- **A copy of your database** on another computer, such as a restored backup to try an upgrade, is not announced while the original is: the log then says where the original is. Still leave `announce` out there (`docker compose up -d app`), because Genesis may take the copy for the original if that one is not running when the copy starts.
+- **Docker Desktop** on Windows and macOS cannot announce anything to the home. Type the address in Genesis there.
+
+See whether it works:
+
+```bash
+docker compose logs announce
+```
+
+It says `Announcing Genesis Lists at home: http://192.168.1.20:3000`, or why not.
+
 ## Environment variables
 
 | Variable | Required | Default | Description |
@@ -124,7 +159,8 @@ If the instance is reachable from the public internet, rate-limit `POST /api/aut
 | `STATIC_DIR` | No | `/app/web` in the Docker image | Directory of the built SPA |
 | `APP_VERSION` | No | Server package version | Reported by `/api/health`. Set from the image tag in Compose (`GENESIS_LISTS_VERSION`) |
 | `GENESIS_LISTS_VERSION` | No | `0.6.0` | Compose-only. Image tag to pull, and the `APP_VERSION` passed into the container |
-| `PUBLIC_BASE_URL` | When OIDC enabled (unless `OIDC_REDIRECT_URI` set) | — | Canonical public origin, e.g. `https://lists.example.com` (no trailing path). Used to build the OIDC redirect URI |
+| `PUBLIC_BASE_URL` | When OIDC enabled (unless `OIDC_REDIRECT_URI` set) | — | Canonical public origin, e.g. `https://lists.example.com` (no trailing path). Used to build the OIDC redirect URI, and where Genesis opens the page to sign in. Set it whenever `COOKIE_SECURE=true` |
+| `ANNOUNCE_PORT` | No | `3000` | Only for the service `announce`: the port of Genesis Lists on this computer |
 | `OIDC_ENABLED` | No | `false` | Enable OpenID Connect login |
 | `OIDC_ISSUER_URL` | When OIDC enabled | — | IdP issuer / discovery base (`.well-known/openid-configuration` optional) |
 | `OIDC_CLIENT_ID` | When OIDC enabled | — | Confidential client id |
@@ -249,6 +285,8 @@ From source, use `docker compose up -d --build` instead of `pull`.
 
 Set `GENESIS_LISTS_VERSION` back to the previous tag, `docker compose pull && docker compose up -d`. Do not roll back the image after a migration you have not tested; backup first so you can restore the file as well.
 
+Versions before 0.7.0 have no `announce`. With the Compose file of this repository it then only says so in its log. In a Compose file of your own, take it out before you go back.
+
 Changing `SESSION_SECRET` invalidates every signed cookie. Everyone must log in again. The database itself is unchanged.
 
 ## Troubleshooting
@@ -264,5 +302,7 @@ Changing `SESSION_SECRET` invalidates every signed cookie. Everyone must log in 
 | Register link is missing; register page says registration is closed | Expected after the first account when mode is `bootstrap`. Set `ALLOW_REGISTRATION=true`, recreate, add the account, then close it again. Also hidden when `OIDC_DISABLE_PASSWORD_LOGIN=true`. |
 | `/api/health` is `503` | Process is up but SQLite failed. Check the volume mount and file permissions. |
 | Cannot pull `ghcr.io/xeiverse/genesis-lists` | The tag has not been published yet. Use `docker compose up -d --build` from a checkout of that version. |
+| Genesis does not find it at home | `docker compose logs announce` says why. See [Being found at home](#being-found-at-home). |
+| Genesis opens the page to sign in, and you are signed out again | `COOKIE_SECURE=true` and `PUBLIC_BASE_URL` is not set. Set it to your `https` address and recreate the container. |
 | OIDC container exits on start | Missing `OIDC_*` / `PUBLIC_BASE_URL`, or discovery unreachable from the container. See [Authentik guide](guides/oauth-authentik.md). |
 | OIDC returns to `/login?error=oidc` | Check redirect URI, that the IdP releases a valid `email` claim (and does not send a non-affirmative `email_verified`), and auto-register; inspect app logs. |

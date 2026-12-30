@@ -20,6 +20,8 @@ export type AppConfig = {
   staticDir?: string;
   registrationMode?: RegistrationMode;
   version?: string;
+  /** Where a browser opens it, if the operator said so. */
+  publicUrl?: string;
   oidc?: OidcProvider | null;
   directoryShowEmails?: boolean;
 };
@@ -95,6 +97,7 @@ async function buildFastify(config: AppConfig) {
     sessionSecret: config.sessionSecret,
     registrationMode: config.registrationMode ?? "bootstrap",
     oidc: config.oidc ?? null,
+    publicUrl: config.publicUrl,
   });
   await registerConnections(app, db);
   await registerListRoutes(app, db, {

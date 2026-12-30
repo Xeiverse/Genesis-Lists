@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   DEV_SESSION_SECRET,
   MIN_SESSION_SECRET_LENGTH,
+  resolvePort,
+  resolvePublicUrl,
   resolveRegistrationMode,
   resolveSessionSecret,
 } from "./util.js";
@@ -70,5 +72,32 @@ describe("resolveRegistrationMode", () => {
 
   it("rejects unknown values", () => {
     assert.throws(() => resolveRegistrationMode("yes"), /ALLOW_REGISTRATION/);
+  });
+});
+
+describe("resolvePublicUrl", () => {
+  const read = (publicBaseUrl: string | undefined, cookieSecure = false) =>
+    resolvePublicUrl({ publicBaseUrl, cookieSecure });
+
+  it("keeps only the origin", () => {
+    assert.equal(read("https://lists.example.com/"), "https://lists.example.com");
+    assert.equal(read(" http://192.168.1.20:3000/lists "), "http://192.168.1.20:3000");
+  });
+
+  it("does without one that is missing or no web address", () => {
+    for (const raw of [undefined, "", "lists.example.com", "javascript:alert(1)"]) {
+      assert.equal(read(raw), undefined);
+      assert.equal(read(raw, true), undefined);
+    }
+  });
+});
+
+describe("resolvePort", () => {
+  it("is 3000 unless it says something else", () => {
+    assert.equal(resolvePort(undefined), 3000);
+    assert.equal(resolvePort(""), 3000);
+    assert.equal(resolvePort("8080"), 8080);
+    assert.throws(() => resolvePort("0"), /ANNOUNCE_PORT/);
+    assert.throws(() => resolvePort("http"), /ANNOUNCE_PORT/);
   });
 });
